@@ -1,0 +1,79 @@
+import 'dart:async';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import '../models/recipe_model.dart';
+
+class ApiService {
+  static const String _mealDbBaseUrl =
+      'https://www.themealdb.com/api/json/v1/1';
+  static const String _jsonPlaceholderUrl =
+      'https://jsonplaceholder.typicode.com/posts';
+
+  final http.Client _client;
+
+  ApiService({http.Client? client}) : _client = client ?? http.Client();
+
+  /// GET: Cari resep berdasarkan kata kunci (misal: "egg", "chicken", "rice")
+  Future<List<RecipeModel>> searchRecipes(String query) async {
+    final uri = Uri.parse('$_mealDbBaseUrl/search.php?s=$query');
+    final response = await _client
+        .get(uri)
+        .timeout(const Duration(seconds: 10));
+
+    if (response.statusCode != 200) {
+      throw Exception('Gagal memuat resep (HTTP ${response.statusCode})');
+    }
+
+    final Map<String, dynamic> data = jsonDecode(response.body);
+    final List<dynamic>? meals = data['meals'];
+    if (meals == null || meals.isEmpty) {
+      return [];
+    }
+
+    return meals
+        .map((item) => RecipeModel.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// GET: Ambil detail satu resep berdasarkan ID
+  Future<RecipeModel?> getRecipeDetail(String id) async {
+    final uri = Uri.parse('$_mealDbBaseUrl/lookup.php?i=$id');
+    final response = await _client
+        .get(uri)
+        .timeout(const Duration(seconds: 10));
+
+    if (response.statusCode != 200) {
+      throw Exception('Gagal memuat detail resep (HTTP ${response.statusCode})');
+    }
+
+    final Map<String, dynamic> data = jsonDecode(response.body);
+    final List<dynamic>? meals = data['meals'];
+    if (meals == null || meals.isEmpty) return null;
+
+    return RecipeModel.fromJson(meals.first as Map<String, dynamic>);
+  }
+
+  /// POST: Simulasi kirim ulasan resep ke JSONPlaceholder
+  Future<bool> submitReview({
+    required String recipeId,
+    required String recipeName,
+    required String comment,
+    required int rating,
+  }) async {
+    final uri = Uri.parse(_jsonPlaceholderUrl);
+    final response = await _client
+        .post(
+          uri,
+          headers: {'Content-Type': 'application/json; charset=UTF-8'},
+          body: jsonEncode({
+            'recipeId': recipeId,
+            'title': 'Ulasan: $recipeName (Rating $rating/5)',
+            'body': comment,
+            'userId': 1,
+          }),
+        )
+        .timeout(const Duration(seconds: 10));
+
+    return response.statusCode == 201 || response.statusCode == 200;
+  }
+}

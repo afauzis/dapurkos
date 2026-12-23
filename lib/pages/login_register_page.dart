@@ -69,7 +69,7 @@ class _LoginRegisterPageState extends State<LoginRegisterPage> {
                   width: 96,
                   height: 96,
                   decoration: BoxDecoration(
-                    color: AppTheme.primaryGreen.withOpacity(0.12),
+                    color: AppTheme.primaryGreen.withValues(alpha: 0.12),
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(

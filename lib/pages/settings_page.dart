@@ -66,7 +66,7 @@ class SettingsPage extends StatelessWidget {
                   secondary: const Icon(Icons.dark_mode_outlined),
                   title: const Text('Mode Gelap (Dark Mode)'),
                   value: isDark,
-                  activeColor: AppTheme.primaryGreen,
+                 activeThumbColor: AppTheme.primaryGreen,
                   onChanged: (val) {
                     themeModeNotifier.value =
                         val ? ThemeMode.dark : ThemeMode.light;

@@ -29,7 +29,7 @@ class _HomeExplorePageState extends State<HomeExplorePage> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
         onDestinationSelected: (index) => setState(() => _selectedIndex = index),
-        indicatorColor: AppTheme.primaryGreen.withOpacity(0.18),
+        indicatorColor: AppTheme.primaryGreen.withValues(alpha: 0.18),
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),
@@ -160,7 +160,7 @@ class _ExploreTab extends StatelessWidget {
                   label: Text(bahanList[index]),
                   backgroundColor: isDark ? AppTheme.darkCard : Colors.white,
                   side: BorderSide(
-                    color: AppTheme.primaryGreen.withOpacity(0.4),
+                    color: AppTheme.primaryGreen.withValues(alpha: 0.4),
                   ),
                 );
               },
@@ -221,7 +221,7 @@ class _RecipeCardPlaceholder extends StatelessWidget {
           Expanded(
             child: Container(
               width: double.infinity,
-              color: AppTheme.primaryGreen.withOpacity(0.15),
+              color: AppTheme.primaryGreen.withValues(alpha: 0.15),
               child: const Icon(
                 Icons.restaurant_menu_rounded,
                 size: 40,
