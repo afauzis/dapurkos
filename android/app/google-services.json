@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "871359102204",
+    "project_id": "dapurkos-69239",
+    "storage_bucket": "dapurkos-69239.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:871359102204:android:89774d548b164b44d3ab79",
+        "android_client_info": {
+          "package_name": "com.example.dapurkos_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDF53HoJOsRxlueWsGUT8-hylLMVqbj1mY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
