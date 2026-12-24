@@ -1,8 +1,33 @@
 import 'package:flutter/material.dart';
-import '../theme/app_theme.dart';
-import '../widgets/recipe_card.dart';
-import 'favorites_page.dart';
-import 'settings_page.dart';
+import '../pages/search_page.dart';
+
+class BahanItem {
+  final String nama;
+  final String gambar;
+  final Color color;
+
+  const BahanItem({
+    required this.nama,
+    required this.gambar,
+    required this.color,
+  });
+}
+
+class ResepItem {
+  final String judul;
+  final String harga;
+  final String rating;
+  final String waktu;
+  final String gambar;
+
+  const ResepItem({
+    required this.judul,
+    required this.harga,
+    required this.rating,
+    required this.waktu,
+    required this.gambar,
+  });
+}
 
 class HomeExplorePage extends StatefulWidget {
   const HomeExplorePage({super.key});
@@ -14,331 +39,511 @@ class HomeExplorePage extends StatefulWidget {
 class _HomeExplorePageState extends State<HomeExplorePage> {
   int _selectedIndex = 0;
 
-  @override
-  Widget build(BuildContext context) {
-    final pages = const [
-      _ExploreTab(),
-      FavoritesPage(),
-      SettingsPage(),
-    ];
+  final List<BahanItem> _bahanList = const [
+    BahanItem(
+      nama: 'Telur',
+      gambar: 'assets/images/telur_icon.jpg',
+      color: Color(0xFFFFECB3),
+    ),
+    BahanItem(
+      nama: 'Mie Instan',
+      gambar: 'assets/images/mie_icon.jpg',
+      color: Color(0xFFFFE0B2),
+    ),
+    BahanItem(
+      nama: 'Tempe',
+      gambar: 'assets/images/tempe_icon.jpg',
+      color: Color(0xFFD7CCC8),
+    ),
+    BahanItem(
+      nama: 'Tahu',
+      gambar: 'assets/images/tahu_icon.jpg',
+      color: Color(0xFFFFF9C4),
+    ),
+    BahanItem(
+      nama: 'Ayam',
+      gambar: 'assets/images/ayam_icon.jpg',
+      color: Color(0xFFFFCDD2),
+    ),
+  ];
 
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+  final List<ResepItem> _resepRekomendasi = const [
+    ResepItem(
+      judul: 'Nasi Goreng Tanggal Tua',
+      harga: 'Rp 8.000',
+      rating: '4.8',
+      waktu: '10 Menit',
+      gambar: 'assets/images/nasi_goreng.jpg',
+    ),
+    ResepItem(
+      judul: 'Telur Dadar Krispi Sambal',
+      harga: 'Rp 6.000',
+      rating: '4.8',
+      waktu: '12 Menit',
+      gambar: 'assets/images/telur_dadar.png',
+    ),
+  ];
 
-    return Scaffold(
-      body: pages[_selectedIndex],
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: (index) =>
-            setState(() => _selectedIndex = index),
-        indicatorColor:
-            isDark ? const Color(0xFF283A30) : AppTheme.softMint,
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon:
-                Icon(Icons.home_rounded, color: AppTheme.primaryGreen),
-            label: 'Beranda',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.favorite_outline),
-            selectedIcon:
-                Icon(Icons.favorite_rounded, color: AppTheme.primaryGreen),
-            label: 'Favorit',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon:
-                Icon(Icons.person_rounded, color: AppTheme.primaryGreen),
-            label: 'Profil',
-          ),
-        ],
+  void _bukaHalamanPencarian() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const SearchFilterPage()),
+    );
+  }
+
+  Widget _gambarResep(
+    String path, {
+    double? width,
+    double? height,
+    BoxShape shape = BoxShape.rectangle,
+    BorderRadius? borderRadius,
+    double iconSize = 32,
+  }) {
+    final image = Image.asset(
+      path,
+      width: width,
+      height: height,
+      fit: BoxFit.cover,
+      errorBuilder: (_, __, ___) => Container(
+        width: width,
+        height: height,
+        color: const Color(0xFFE1ECE4),
+        alignment: Alignment.center,
+        child: Icon(
+          Icons.restaurant,
+          color: const Color(0xFF237A4B),
+          size: iconSize,
+        ),
+      ),
+    );
+
+    if (shape == BoxShape.circle) {
+      return ClipOval(child: image);
+    }
+    return ClipRRect(
+      borderRadius: borderRadius ?? BorderRadius.zero,
+      child: image,
+    );
+  }
+
+  Widget _buildBannerPromo() {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(20),
+      child: SizedBox(
+        width: double.infinity,
+        height: 158,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            // Foto nasi goreng memenuhi sisi kanan banner
+            Align(
+              alignment: Alignment.centerRight,
+              child: FractionallySizedBox(
+                widthFactor: 0.62,
+                heightFactor: 1,
+                child: Image.asset(
+                  'assets/images/nasi_goreng.jpg',
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => Container(
+                    color: const Color(0xFF1F7A4C),
+                  ),
+                ),
+              ),
+            ),
+
+            // Gradasi hijau pekat di kiri, memudar halus ke kanan
+            Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  stops: [0.0, 0.42, 0.68, 1.0],
+                  colors: [
+                    Color(0xFF0E7A48),
+                    Color(0xFF138B53),
+                    Color(0x8C18985C),
+                    Color(0x0018985C),
+                  ],
+                ),
+              ),
+            ),
+
+            // Teks & tombol di sisi kiri
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Text(
+                    'Masak Lezat\nTanpa Bikin\nKantong Jebol! 🔥',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      height: 1.2,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  ElevatedButton(
+                    onPressed: _bukaHalamanPencarian,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: const Color(0xFF128A52),
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const Text(
+                      'Lihat Resep',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
-}
-
-class _ExploreTab extends StatefulWidget {
-  const _ExploreTab();
-
-  @override
-  State<_ExploreTab> createState() => _ExploreTabState();
-}
-
-class _ExploreTabState extends State<_ExploreTab> {
-  final List<String> _bahanList = const [
-    'Telur',
-    'Mi Instan',
-    'Tempe',
-    'Tahu',
-    'Nasi',
-    'Sosis',
-  ];
-  String? _selectedBahan;
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final borderCream =
-        isDark ? Colors.white.withValues(alpha: 0.1) : const Color(0xFFE3DDD1);
-
-    return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
-        children: [
-          // Header Sapaan
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Scaffold(
+      backgroundColor: const Color(0xFFF6F7F2),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Halo, Rika Aprilia! 👋',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF1F2923),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE1F0E5),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: const Text(
+                          '💰 Budget Hari Ini: Rp15.000',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF237A4B),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  Row(
+                    children: [
+                      IconButton(
+                        onPressed: () {},
+                        icon: const Icon(
+                          Icons.notifications_none_rounded,
+                          color: Color(0xFF2D5E40),
+                        ),
+                      ),
+                      const CircleAvatar(
+                        radius: 20,
+                        backgroundColor: Color(0xFFD5E8DA),
+                        child: Icon(Icons.person, color: Color(0xFF237A4B)),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+
+              GestureDetector(
+                onTap: _bukaHalamanPencarian,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: Colors.grey.shade200),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.search_rounded, color: Colors.grey),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Cari resep hemat (telur, mi, tem...)',
+                          style: TextStyle(
+                            color: Colors.grey.shade500,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE1F0E5),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(
+                          Icons.tune_rounded,
+                          size: 18,
+                          color: Color(0xFF237A4B),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+
+              _buildBannerPromo(),
+              const SizedBox(height: 24),
+
+              const Text(
+                'Pilih Bahan yang Ada',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF1F2923),
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 86,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _bahanList.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 16),
+                  itemBuilder: (context, index) {
+                    final item = _bahanList[index];
+                    return GestureDetector(
+                      onTap: _bukaHalamanPencarian,
+                      child: Column(
+                        children: [
+                          // Full gambar lingkaran tanpa padding/ring
+                          Container(
+                            width: 58,
+                            height: 58,
+                            decoration: BoxDecoration(
+                              color: item.color,
+                              shape: BoxShape.circle,
+                            ),
+                            child: _gambarResep(
+                              item.gambar,
+                              width: 58,
+                              height: 58,
+                              shape: BoxShape.circle,
+                              iconSize: 24,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            item.nama,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   const Text(
-                    'Halo, Anak Kos! 👋',
+                    'Rekomendasi Resep Hemat',
                     style: TextStyle(
-                      fontSize: 21,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.3,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF1F2923),
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? const Color(0xFF283A30)
-                          : AppTheme.softMint,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      'Budget Hari Ini: Rp15.000',
+                  TextButton(
+                    onPressed: _bukaHalamanPencarian,
+                    child: const Text(
+                      'Lihat Semua >',
                       style: TextStyle(
+                        color: Color(0xFF237A4B),
                         fontSize: 12,
-                        color: isDark
-                            ? const Color(0xFF9CD4B2)
-                            : AppTheme.primaryDarkGreen,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
                 ],
               ),
-              Container(
-                padding: const EdgeInsets.all(2),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: AppTheme.primaryGreen.withValues(alpha: 0.35),
-                    width: 1.5,
-                  ),
+              const SizedBox(height: 8),
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: _resepRekomendasi.length,
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 14,
+                  mainAxisSpacing: 14,
+                  childAspectRatio: 0.80,
                 ),
-                child: CircleAvatar(
-                  radius: 20,
-                  backgroundColor:
-                      isDark ? const Color(0xFF283A30) : AppTheme.softMint,
-                  child: const Icon(
-                    Icons.person_rounded,
-                    color: AppTheme.primaryGreen,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-
-          // Search Bar
-          TextField(
-            decoration: InputDecoration(
-              hintText: 'Cari resep hemat (telur, mi, tempe...)',
-              hintStyle: TextStyle(
-                fontSize: 14,
-                color: isDark ? Colors.white54 : AppTheme.textMuted,
-              ),
-              prefixIcon: const Icon(
-                Icons.search_rounded,
-                color: AppTheme.textMuted,
-              ),
-              suffixIcon: Container(
-                margin: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF283A30) : AppTheme.softMint,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: IconButton(
-                  icon: const Icon(
-                    Icons.tune_rounded,
-                    size: 18,
-                    color: AppTheme.primaryGreen,
-                  ),
-                  onPressed: () {},
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 20),
-
-          // Banner Promo
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [AppTheme.primaryGreen, AppTheme.primaryDarkGreen],
-              ),
-              borderRadius: BorderRadius.circular(22),
-              boxShadow: [
-                BoxShadow(
-                  color: AppTheme.primaryGreen.withValues(alpha: 0.22),
-                  blurRadius: 16,
-                  offset: const Offset(0, 6),
-                ),
-              ],
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Masak Lezat\nTanpa Bikin Kantong Jebol!',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 17,
-                          height: 1.3,
-                          fontWeight: FontWeight.bold,
+                itemBuilder: (context, index) {
+                  final resep = _resepRekomendasi[index];
+                  return Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.04),
+                          blurRadius: 8,
+                          offset: const Offset(0, 3),
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                      ElevatedButton(
-                        onPressed: () {},
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.lightBg,
-                          foregroundColor: AppTheme.primaryDarkGreen,
-                          elevation: 0,
-                          minimumSize: const Size(124, 38),
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                      ],
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Stack(
+                          children: [
+                            _gambarResep(
+                              resep.gambar,
+                              height: 115,
+                              width: double.infinity,
+                              borderRadius: const BorderRadius.vertical(
+                                top: Radius.circular(16),
+                              ),
+                            ),
+                            Positioned(
+                              top: 8,
+                              left: 8,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF1F7A4C),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Text(
+                                  resep.harga,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.all(10),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                resep.judul,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Row(
+                                children: [
+                                  const Icon(
+                                    Icons.star,
+                                    color: Colors.amber,
+                                    size: 14,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    resep.rating,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  const Icon(
+                                    Icons.timer_outlined,
+                                    color: Colors.grey,
+                                    size: 13,
+                                  ),
+                                  const SizedBox(width: 2),
+                                  Text(
+                                    resep.waktu,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: Colors.grey,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ),
                         ),
-                        child: const Text(
-                          'Lihat Resep →',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Container(
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.16),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.restaurant_menu_rounded,
-                    color: Colors.white,
-                    size: 30,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 22),
-
-          // Pilihan Bahan Cepat
-          const Text(
-            'Pilih Bahan yang Ada',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 40,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: _bahanList.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (context, index) {
-                final bahan = _bahanList[index];
-                final isSelected = _selectedBahan == bahan;
-                return ChoiceChip(
-                  label: Text(bahan),
-                  selected: isSelected,
-                  showCheckmark: false,
-                  selectedColor: AppTheme.primaryGreen,
-                  backgroundColor: isDark ? AppTheme.darkCard : Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  labelStyle: TextStyle(
-                    fontSize: 13,
-                    fontWeight:
-                        isSelected ? FontWeight.w600 : FontWeight.w500,
-                    color: isSelected
-                        ? Colors.white
-                        : (isDark ? Colors.white : AppTheme.textDark),
-                  ),
-                  side: BorderSide(
-                    color: isSelected ? AppTheme.primaryGreen : borderCream,
-                  ),
-                  onSelected: (selected) {
-                    setState(() {
-                      _selectedBahan = selected ? bahan : null;
-                    });
-                  },
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 22),
-
-          // Rekomendasi Resep Hemat
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Rekomendasi Resep Hemat',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
-              Text(
-                'Lihat semua',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: isDark
-                      ? const Color(0xFF9CD4B2)
-                      : AppTheme.primaryGreen,
-                ),
+                      ],
+                    ),
+                  );
+                },
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-            childAspectRatio: 0.85,
-            children: const [
-              RecipeCard(
-                title: 'Nasi Goreng Tanggal Tua',
-                subtitle: 'Rp 8.000',
-                rating: '4.8',
-              ),
-              RecipeCard(
-                title: 'Telur Dadar Krispi Sambal',
-                subtitle: 'Rp 6.000',
-                rating: '4.8',
-              ),
-            ],
+        ),
+      ),
+      bottomNavigationBar: BottomNavigationBar(
+        currentIndex: _selectedIndex,
+        onTap: (index) => setState(() => _selectedIndex = index),
+        selectedItemColor: const Color(0xFF1F7A4C),
+        unselectedItemColor: Colors.grey,
+        backgroundColor: Colors.white,
+        items: const [
+          BottomNavigationBarItem(
+            icon: Icon(Icons.home_rounded),
+            label: 'Beranda',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.favorite_border_rounded),
+            label: 'Favorit',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.person_outline_rounded),
+            label: 'Profil',
           ),
         ],
       ),

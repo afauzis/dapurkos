@@ -1,6 +1,8 @@
-﻿import 'package:cloud_firestore/cloud_firestore.dart';
+﻿
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+
 import '../models/favorite_model.dart';
 import '../models/user_model.dart';
 
@@ -25,8 +27,13 @@ class FirebaseService {
     return _firestore.collection('users').doc(uid).collection('favorites');
   }
 
-  Future<void> upsertFavorite(String uid, FavoriteModel favorite) async {
-    await _favoritesRef(uid).doc(favorite.idMeal).set(favorite.toFirestore());
+  Future<void> upsertFavorite(
+    String uid,
+    FavoriteModel favorite,
+  ) async {
+    await _favoritesRef(uid)
+        .doc(favorite.idMeal)
+        .set(favorite.toFirestore());
   }
 
   Future<void> deleteFavorite(String uid, String idMeal) async {
@@ -39,12 +46,17 @@ class FirebaseService {
         .snapshots()
         .map(
           (snapshot) => snapshot.docs
-              .map((doc) => FavoriteModel.fromFirestore(doc.data(), docId: doc.id))
+              .map(
+                (doc) => FavoriteModel.fromFirestore(
+                  doc.data(),
+                  docId: doc.id,
+                ),
+              )
               .toList(),
         );
   }
 
-  Future<String?> initMessaging({
+  Future<void> initMessaging({
     void Function(RemoteMessage message)? onForegroundMessage,
     void Function(RemoteMessage message)? onMessageOpened,
   }) async {
@@ -55,11 +67,21 @@ class FirebaseService {
         sound: true,
       );
 
-      final token = await _messaging.getToken();
-      debugPrint('FCM initialized (jangan simpan token ke GitHub/laporan).');
-      if (kDebugMode && token != null) {
-        debugPrint('FCM Token (debug): $token');
-      }
+      // Dengarkan Firebase Installation ID.
+      _messaging.onRegistered.listen(
+        (installationId) {
+          debugPrint('FCM berhasil terdaftar.');
+          debugPrint('Firebase Installation ID diterima.');
+        },
+        onError: (error) {
+          debugPrint('Gagal menerima Installation ID: $error');
+        },
+      );
+
+      // Daftarkan aplikasi ke Firebase Messaging.
+      await _messaging.register();
+
+      debugPrint('FCM berhasil diinisialisasi.');
 
       FirebaseMessaging.onMessage.listen((message) {
         if (onForegroundMessage != null) {
@@ -72,11 +94,8 @@ class FirebaseService {
           onMessageOpened(message);
         }
       });
-
-      return token;
     } catch (e) {
       debugPrint('FCM gagal diinisialisasi: $e');
-      return null;
     }
   }
 }
