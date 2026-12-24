@@ -17,29 +17,17 @@ import 'package:flutter/foundation.dart'
 class DefaultFirebaseOptions {
   static FirebaseOptions get currentPlatform {
     if (kIsWeb) {
-      throw UnsupportedError(
-        'DefaultFirebaseOptions have not been configured for web - '
-        'you can reconfigure this by running the FlutterFire CLI again.',
-      );
+      return web;
     }
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
         return android;
       case TargetPlatform.iOS:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions have not been configured for ios - '
-          'you can reconfigure this by running the FlutterFire CLI again.',
-        );
+        return ios;
       case TargetPlatform.macOS:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions have not been configured for macos - '
-          'you can reconfigure this by running the FlutterFire CLI again.',
-        );
+        return macos;
       case TargetPlatform.windows:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions have not been configured for windows - '
-          'you can reconfigure this by running the FlutterFire CLI again.',
-        );
+        return windows;
       case TargetPlatform.linux:
         throw UnsupportedError(
           'DefaultFirebaseOptions have not been configured for linux - '
@@ -58,5 +46,42 @@ class DefaultFirebaseOptions {
     messagingSenderId: '871359102204',
     projectId: 'dapurkos-69239',
     storageBucket: 'dapurkos-69239.firebasestorage.app',
+  );
+  static const FirebaseOptions web = FirebaseOptions(
+    apiKey: 'AIzaSyDBmcKKKB6AMjRL7S6s0Zklgd03Vgjqs10',
+    appId: '1:871359102204:web:d6d290f8e3a310b1d3ab79',
+    messagingSenderId: '871359102204',
+    projectId: 'dapurkos-69239',
+    authDomain: 'dapurkos-69239.firebaseapp.com',
+    storageBucket: 'dapurkos-69239.firebasestorage.app',
+    measurementId: 'G-F6ZX2WPTKD',
+  );
+
+  static const FirebaseOptions macos = FirebaseOptions(
+    apiKey: 'AIzaSyBI6o7uTY2lFTs-sM9KuJl1C29nXagkM9k',
+    appId: '1:871359102204:ios:b4963637b93a043bd3ab79',
+    messagingSenderId: '871359102204',
+    projectId: 'dapurkos-69239',
+    storageBucket: 'dapurkos-69239.firebasestorage.app',
+    iosBundleId: 'com.example.dapurkosApp',
+  );
+
+  static const FirebaseOptions ios = FirebaseOptions(
+    apiKey: 'AIzaSyBI6o7uTY2lFTs-sM9KuJl1C29nXagkM9k',
+    appId: '1:871359102204:ios:b4963637b93a043bd3ab79',
+    messagingSenderId: '871359102204',
+    projectId: 'dapurkos-69239',
+    storageBucket: 'dapurkos-69239.firebasestorage.app',
+    iosBundleId: 'com.example.dapurkosApp',
+  );
+
+  static const FirebaseOptions windows = FirebaseOptions(
+    apiKey: 'AIzaSyDBmcKKKB6AMjRL7S6s0Zklgd03Vgjqs10',
+    appId: '1:871359102204:web:182a58f6ebfb0d41d3ab79',
+    messagingSenderId: '871359102204',
+    projectId: 'dapurkos-69239',
+    authDomain: 'dapurkos-69239.firebaseapp.com',
+    storageBucket: 'dapurkos-69239.firebasestorage.app',
+    measurementId: 'G-2TEEEPDET2',
   );
 }

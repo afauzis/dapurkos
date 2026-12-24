@@ -22,17 +22,21 @@ class _HomeExplorePageState extends State<HomeExplorePage> {
       SettingsPage(),
     ];
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Scaffold(
       body: pages[_selectedIndex],
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
         onDestinationSelected: (index) =>
             setState(() => _selectedIndex = index),
-        indicatorColor: AppTheme.primaryGreen.withValues(alpha: 0.18),
+        indicatorColor:
+            isDark ? const Color(0xFF283A30) : AppTheme.softMint,
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded, color: AppTheme.primaryGreen),
+            selectedIcon:
+                Icon(Icons.home_rounded, color: AppTheme.primaryGreen),
             label: 'Beranda',
           ),
           NavigationDestination(
@@ -74,10 +78,12 @@ class _ExploreTabState extends State<_ExploreTab> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final borderCream =
+        isDark ? Colors.white.withValues(alpha: 0.1) : const Color(0xFFE3DDD1);
 
     return SafeArea(
       child: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
         children: [
           // Header Sapaan
           Row(
@@ -88,77 +94,164 @@ class _ExploreTabState extends State<_ExploreTab> {
                 children: [
                   const Text(
                     'Halo, Anak Kos! 👋',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Budget Hari Ini: Rp15.000',
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: 21,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
                       color: isDark
-                          ? Colors.amber.shade300
-                          : Colors.orange.shade800,
-                      fontWeight: FontWeight.w500,
+                          ? const Color(0xFF283A30)
+                          : AppTheme.softMint,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      'Budget Hari Ini: Rp15.000',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: isDark
+                            ? const Color(0xFF9CD4B2)
+                            : AppTheme.primaryDarkGreen,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],
               ),
-              const CircleAvatar(
-                backgroundColor: AppTheme.primaryGreen,
-                child: Icon(Icons.person, color: Colors.white),
+              Container(
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: AppTheme.primaryGreen.withValues(alpha: 0.35),
+                    width: 1.5,
+                  ),
+                ),
+                child: CircleAvatar(
+                  radius: 20,
+                  backgroundColor:
+                      isDark ? const Color(0xFF283A30) : AppTheme.softMint,
+                  child: const Icon(
+                    Icons.person_rounded,
+                    color: AppTheme.primaryGreen,
+                  ),
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 18),
 
           // Search Bar
           TextField(
             decoration: InputDecoration(
               hintText: 'Cari resep hemat (telur, mi, tempe...)',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: IconButton(
-                icon: const Icon(Icons.tune, color: AppTheme.primaryGreen),
-                onPressed: () {},
+              hintStyle: TextStyle(
+                fontSize: 14,
+                color: isDark ? Colors.white54 : AppTheme.textMuted,
+              ),
+              prefixIcon: const Icon(
+                Icons.search_rounded,
+                color: AppTheme.textMuted,
+              ),
+              suffixIcon: Container(
+                margin: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF283A30) : AppTheme.softMint,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: IconButton(
+                  icon: const Icon(
+                    Icons.tune_rounded,
+                    size: 18,
+                    color: AppTheme.primaryGreen,
+                  ),
+                  onPressed: () {},
+                ),
               ),
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 20),
 
           // Banner Promo
           Container(
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
                 colors: [AppTheme.primaryGreen, AppTheme.primaryDarkGreen],
               ),
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(22),
+              boxShadow: [
+                BoxShadow(
+                  color: AppTheme.primaryGreen.withValues(alpha: 0.22),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Row(
               children: [
-                const Text(
-                  'Masak Lezat\nTanpa Bikin Kantong Jebol!',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Masak Lezat\nTanpa Bikin Kantong Jebol!',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 17,
+                          height: 1.3,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      ElevatedButton(
+                        onPressed: () {},
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.lightBg,
+                          foregroundColor: AppTheme.primaryDarkGreen,
+                          elevation: 0,
+                          minimumSize: const Size(124, 38),
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: const Text(
+                          'Lihat Resep →',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 10),
-                ElevatedButton(
-                  onPressed: () {},
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: AppTheme.primaryGreen,
-                    minimumSize: const Size(120, 36),
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                const SizedBox(width: 12),
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.16),
+                    shape: BoxShape.circle,
                   ),
-                  child: const Text('Lihat Resep →'),
+                  child: const Icon(
+                    Icons.restaurant_menu_rounded,
+                    color: Colors.white,
+                    size: 30,
+                  ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 22),
 
           // Pilihan Bahan Cepat
           const Text(
@@ -178,15 +271,22 @@ class _ExploreTabState extends State<_ExploreTab> {
                 return ChoiceChip(
                   label: Text(bahan),
                   selected: isSelected,
+                  showCheckmark: false,
                   selectedColor: AppTheme.primaryGreen,
+                  backgroundColor: isDark ? AppTheme.darkCard : Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
                   labelStyle: TextStyle(
+                    fontSize: 13,
+                    fontWeight:
+                        isSelected ? FontWeight.w600 : FontWeight.w500,
                     color: isSelected
                         ? Colors.white
                         : (isDark ? Colors.white : AppTheme.textDark),
                   ),
-                  backgroundColor: isDark ? AppTheme.darkCard : Colors.white,
                   side: BorderSide(
-                    color: AppTheme.primaryGreen.withValues(alpha: 0.4),
+                    color: isSelected ? AppTheme.primaryGreen : borderCream,
                   ),
                   onSelected: (selected) {
                     setState(() {
@@ -197,12 +297,27 @@ class _ExploreTabState extends State<_ExploreTab> {
               },
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 22),
 
           // Rekomendasi Resep Hemat
-          const Text(
-            'Rekomendasi Resep Hemat',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Rekomendasi Resep Hemat',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              Text(
+                'Lihat semua',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: isDark
+                      ? const Color(0xFF9CD4B2)
+                      : AppTheme.primaryGreen,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 12),
           GridView.count(

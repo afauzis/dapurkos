@@ -1,9 +1,10 @@
-
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:provider/provider.dart';
 import 'firebase_options.dart';
 import 'theme/app_theme.dart';
 import 'auth_gate.dart';
+import 'state/favorite_provider.dart'; // sesuaikan path jika berbeda
 
 final ValueNotifier<ThemeMode> themeModeNotifier =
     ValueNotifier<ThemeMode>(ThemeMode.light);
@@ -15,7 +16,16 @@ Future<void> main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
-  runApp(const DapurKosApp());
+  runApp(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => FavoriteProvider()),
+        // Jika nanti RecipeProvider dari Anggota 2 sudah ada, tinggal tambahkan di sini:
+        // ChangeNotifierProvider(create: (_) => RecipeProvider()),
+      ],
+      child: const DapurKosApp(),
+    ),
+  );
 }
 
 class DapurKosApp extends StatelessWidget {
