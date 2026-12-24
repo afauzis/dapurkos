@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import '../widgets/recipe_card.dart';
+import 'favorites_page.dart';
 import 'settings_page.dart';
 
 class HomeExplorePage extends StatefulWidget {
@@ -14,21 +16,18 @@ class _HomeExplorePageState extends State<HomeExplorePage> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [
-      const _ExploreTab(),
-      const _PlaceholderTab(
-        icon: Icons.favorite_rounded,
-        title: 'Resep Favorit',
-        subtitle: 'Halaman ini akan diisi oleh Anggota 3 (favorites_page.dart)',
-      ),
-      const SettingsPage(),
+    final pages = const [
+      _ExploreTab(),
+      FavoritesPage(),
+      SettingsPage(),
     ];
 
     return Scaffold(
       body: pages[_selectedIndex],
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
-        onDestinationSelected: (index) => setState(() => _selectedIndex = index),
+        onDestinationSelected: (index) =>
+            setState(() => _selectedIndex = index),
         indicatorColor: AppTheme.primaryGreen.withValues(alpha: 0.18),
         destinations: const [
           NavigationDestination(
@@ -38,12 +37,14 @@ class _HomeExplorePageState extends State<HomeExplorePage> {
           ),
           NavigationDestination(
             icon: Icon(Icons.favorite_outline),
-            selectedIcon: Icon(Icons.favorite_rounded, color: AppTheme.primaryGreen),
+            selectedIcon:
+                Icon(Icons.favorite_rounded, color: AppTheme.primaryGreen),
             label: 'Favorit',
           ),
           NavigationDestination(
             icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person_rounded, color: AppTheme.primaryGreen),
+            selectedIcon:
+                Icon(Icons.person_rounded, color: AppTheme.primaryGreen),
             label: 'Profil',
           ),
         ],
@@ -52,13 +53,27 @@ class _HomeExplorePageState extends State<HomeExplorePage> {
   }
 }
 
-class _ExploreTab extends StatelessWidget {
+class _ExploreTab extends StatefulWidget {
   const _ExploreTab();
+
+  @override
+  State<_ExploreTab> createState() => _ExploreTabState();
+}
+
+class _ExploreTabState extends State<_ExploreTab> {
+  final List<String> _bahanList = const [
+    'Telur',
+    'Mi Instan',
+    'Tempe',
+    'Tahu',
+    'Nasi',
+    'Sosis',
+  ];
+  String? _selectedBahan;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bahanList = ['Telur', 'Mi Instan', 'Tempe', 'Tahu', 'Nasi', 'Sosis'];
 
     return SafeArea(
       child: ListView(
@@ -80,7 +95,9 @@ class _ExploreTab extends StatelessWidget {
                     'Budget Hari Ini: Rp15.000',
                     style: TextStyle(
                       fontSize: 13,
-                      color: isDark ? Colors.amber.shade300 : Colors.orange.shade800,
+                      color: isDark
+                          ? Colors.amber.shade300
+                          : Colors.orange.shade800,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -153,22 +170,36 @@ class _ExploreTab extends StatelessWidget {
             height: 40,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
-              itemCount: bahanList.length,
+              itemCount: _bahanList.length,
               separatorBuilder: (_, __) => const SizedBox(width: 8),
               itemBuilder: (context, index) {
-                return Chip(
-                  label: Text(bahanList[index]),
+                final bahan = _bahanList[index];
+                final isSelected = _selectedBahan == bahan;
+                return ChoiceChip(
+                  label: Text(bahan),
+                  selected: isSelected,
+                  selectedColor: AppTheme.primaryGreen,
+                  labelStyle: TextStyle(
+                    color: isSelected
+                        ? Colors.white
+                        : (isDark ? Colors.white : AppTheme.textDark),
+                  ),
                   backgroundColor: isDark ? AppTheme.darkCard : Colors.white,
                   side: BorderSide(
                     color: AppTheme.primaryGreen.withValues(alpha: 0.4),
                   ),
+                  onSelected: (selected) {
+                    setState(() {
+                      _selectedBahan = selected ? bahan : null;
+                    });
+                  },
                 );
               },
             ),
           ),
           const SizedBox(height: 20),
 
-          // Rekomendasi Resep (Placeholder sebelum API Anggota 2 masuk)
+          // Rekomendasi Resep Hemat
           const Text(
             'Rekomendasi Resep Hemat',
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
@@ -182,116 +213,19 @@ class _ExploreTab extends StatelessWidget {
             crossAxisSpacing: 12,
             childAspectRatio: 0.85,
             children: const [
-              _RecipeCardPlaceholder(
+              RecipeCard(
                 title: 'Nasi Goreng Tanggal Tua',
-                price: 'Rp 8.000',
+                subtitle: 'Rp 8.000',
                 rating: '4.8',
               ),
-              _RecipeCardPlaceholder(
+              RecipeCard(
                 title: 'Telur Dadar Krispi Sambal',
-                price: 'Rp 6.000',
+                subtitle: 'Rp 6.000',
                 rating: '4.8',
               ),
             ],
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _RecipeCardPlaceholder extends StatelessWidget {
-  final String title;
-  final String price;
-  final String rating;
-
-  const _RecipeCardPlaceholder({
-    required this.title,
-    required this.price,
-    required this.rating,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Container(
-              width: double.infinity,
-              color: AppTheme.primaryGreen.withValues(alpha: 0.15),
-              child: const Icon(
-                Icons.restaurant_menu_rounded,
-                size: 40,
-                color: AppTheme.primaryGreen,
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  price,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.primaryGreen,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    const Icon(Icons.star_rounded, size: 14, color: Colors.amber),
-                    const SizedBox(width: 4),
-                    Text(rating, style: const TextStyle(fontSize: 12)),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PlaceholderTab extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-
-  const _PlaceholderTab({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 56, color: AppTheme.primaryGreen),
-            const SizedBox(height: 12),
-            Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
-            Text(subtitle, textAlign: TextAlign.center),
-          ],
-        ),
       ),
     );
   }
