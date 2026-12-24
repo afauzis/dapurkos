@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../pages/search_page.dart';
+import 'favorites_page.dart';
 
 class BahanItem {
   final String nama;
@@ -528,7 +529,16 @@ class _HomeExplorePageState extends State<HomeExplorePage> {
       ),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _selectedIndex,
-        onTap: (index) => setState(() => _selectedIndex = index),
+        onTap: (index) {
+          if (index == 1) {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const FavoritesPage()),
+            );
+            return;
+          }
+          setState(() => _selectedIndex = index);
+        },
         selectedItemColor: const Color(0xFF1F7A4C),
         unselectedItemColor: Colors.grey,
         backgroundColor: Colors.white,
