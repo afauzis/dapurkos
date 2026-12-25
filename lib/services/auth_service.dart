@@ -18,13 +18,19 @@ class AuthService {
   }
 
   Future<UserCredential> registerWithEmail({
+    required String name,
     required String email,
     required String password,
   }) async {
-    return await _auth.createUserWithEmailAndPassword(
+    final credential = await _auth.createUserWithEmailAndPassword(
       email: email.trim(),
       password: password.trim(),
     );
+
+    await credential.user?.updateDisplayName(name.trim());
+    await credential.user?.reload();
+
+    return credential;
   }
 
   Future<void> signOut() async {

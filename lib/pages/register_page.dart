@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
@@ -12,6 +11,9 @@ class RegisterPage extends StatefulWidget {
 
 class _RegisterPageState extends State<RegisterPage> {
   final AuthService _authService = AuthService();
+
+  final TextEditingController _nameController =
+      TextEditingController();
 
   final TextEditingController _emailController =
       TextEditingController();
@@ -28,6 +30,7 @@ class _RegisterPageState extends State<RegisterPage> {
 
   @override
   void dispose() {
+    _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
@@ -45,11 +48,14 @@ class _RegisterPageState extends State<RegisterPage> {
   }
 
   Future<void> _register() async {
+    final name = _nameController.text.trim();
     final email = _emailController.text.trim();
     final password = _passwordController.text;
     final confirmPassword = _confirmPasswordController.text;
 
-    if (email.isEmpty || password.isEmpty ||
+    if (name.isEmpty ||
+        email.isEmpty ||
+        password.isEmpty ||
         confirmPassword.isEmpty) {
       _showMessage('Semua kolom wajib diisi.');
       return;
@@ -74,6 +80,7 @@ class _RegisterPageState extends State<RegisterPage> {
 
     try {
       await _authService.registerWithEmail(
+        name: name,
         email: email,
         password: password,
       );
@@ -162,6 +169,24 @@ class _RegisterPageState extends State<RegisterPage> {
                   ),
 
                   const SizedBox(height: 45),
+
+                  const Text(
+                    'Nama Lengkap',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+
+                  const SizedBox(height: 10),
+
+                  TextField(
+                    controller: _nameController,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(
+                      hintText: 'Masukkan nama lengkap',
+                      prefixIcon: Icon(Icons.person_outline),
+                    ),
+                  ),
+
+                  const SizedBox(height: 25),
 
                   const Text(
                     'Email',

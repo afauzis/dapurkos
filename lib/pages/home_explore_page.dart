@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -8,6 +9,7 @@ import 'detail_recipe_page.dart';
 import 'favorites_page.dart';
 import 'recommended_recipes_page.dart';
 import 'search_filter_page.dart';
+import 'settings_page.dart';
 
 class BahanItem {
   final String nama;
@@ -69,9 +71,14 @@ class HomeExplorePage extends StatefulWidget {
 }
 
 class _HomeExplorePageState extends State<HomeExplorePage> {
+  static const Color _bgMint = Color(0xFFF2F8F4);
+  static const Color _primaryGreen = Color(0xFF0F9D63);
+  static const Color _textDark = Color(0xFF1F2923);
+  static const Color _textMuted = Color(0xFF6B7770);
+  static const Color _softGreen = Color(0xFFE1F2EA);
+
   int _selectedIndex = 0;
 
-  // Mapping label Indonesia -> bahan TheMealDB (Tempe fallback ke Tofu)
   final List<BahanItem> _bahanList = const [
     BahanItem(
       nama: 'Telur',
@@ -139,7 +146,6 @@ class _HomeExplorePageState extends State<HomeExplorePage> {
         }
       }
 
-      // Ambil daftar resep berbasis bahan TheMealDB tanpa merusak state pencarian utama
       final fetched = await provider.searchRecipesForPreview('Chicken');
       if (!mounted) return;
       setState(() {
@@ -175,7 +181,6 @@ class _HomeExplorePageState extends State<HomeExplorePage> {
   }
 
   void _bukaResepBahan(BahanItem item) {
-    debugPrint('KLIK BAHAN -> ${item.nama} (${item.mealDbIngredient})');
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -218,11 +223,11 @@ class _HomeExplorePageState extends State<HomeExplorePage> {
     final fallback = Container(
       width: width,
       height: height,
-      color: const Color(0xFFE1ECE4),
+      color: _softGreen,
       alignment: Alignment.center,
       child: Icon(
         Icons.restaurant,
-        color: const Color(0xFF237A4B),
+        color: _primaryGreen,
         size: iconSize,
       ),
     );
@@ -270,7 +275,7 @@ class _HomeExplorePageState extends State<HomeExplorePage> {
                   'assets/images/nasi_goreng.jpg',
                   fit: BoxFit.cover,
                   errorBuilder: (_, __, ___) => Container(
-                    color: const Color(0xFF1F7A4C),
+                    color: _primaryGreen,
                   ),
                 ),
               ),
@@ -282,17 +287,18 @@ class _HomeExplorePageState extends State<HomeExplorePage> {
                   end: Alignment.centerRight,
                   stops: [0.0, 0.42, 0.68, 1.0],
                   colors: [
-                    Color(0xFF0E7A48),
-                    Color(0xFF138B53),
-                    Color(0x8C18985C),
-                    Color(0x0018985C),
+                    Color(0xFF0A8754),
+                    Color(0xFF0F9D63),
+                    Color(0x8C0F9D63),
+                    Color(0x000F9D63),
                   ],
                 ),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -306,27 +312,25 @@ class _HomeExplorePageState extends State<HomeExplorePage> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  ElevatedButton(
-                    onPressed: _bukaRekomendasiResep,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: const Color(0xFF128A52),
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 8,
-                      ),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    child: const Text(
-                      'Lihat Resep',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
+                  Material(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    child: InkWell(
+                      onTap: _bukaRekomendasiResep,
+                      borderRadius: BorderRadius.circular(12),
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
+                        child: Text(
+                          'Lihat Resep',
+                          style: TextStyle(
+                            color: _primaryGreen,
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -340,11 +344,15 @@ class _HomeExplorePageState extends State<HomeExplorePage> {
   }
 
   Widget _buildRekomendasiSection(List<ResepItem> previewRekomendasi) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
+    final titleColor = isDark ? Colors.white : _textDark;
+
     if (_isLoadingDashboard && previewRekomendasi.isEmpty) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 20),
         child: Center(
-          child: CircularProgressIndicator(color: Color(0xFF1F7A4C)),
+          child: CircularProgressIndicator(color: _primaryGreen),
         ),
       );
     }
@@ -354,7 +362,7 @@ class _HomeExplorePageState extends State<HomeExplorePage> {
         width: double.infinity,
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: cardColor,
           borderRadius: BorderRadius.circular(16),
         ),
         child: Column(
@@ -362,14 +370,14 @@ class _HomeExplorePageState extends State<HomeExplorePage> {
             Text(
               _dashboardError ?? 'Belum ada rekomendasi dari TheMealDB.',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Color(0xFF5A655E), fontSize: 13),
+              style: const TextStyle(color: _textMuted, fontSize: 13),
             ),
             const SizedBox(height: 10),
             OutlinedButton.icon(
               onPressed: () => _loadDashboardRecipes(force: true),
               style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF1F7A4C),
-                side: const BorderSide(color: Color(0xFF1F7A4C)),
+                foregroundColor: _primaryGreen,
+                side: const BorderSide(color: _primaryGreen),
               ),
               icon: const Icon(Icons.refresh_rounded, size: 18),
               label: const Text('Coba Lagi'),
@@ -395,7 +403,7 @@ class _HomeExplorePageState extends State<HomeExplorePage> {
           onTap: () => _bukaDetailResep(resep),
           child: Container(
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: cardColor,
               borderRadius: BorderRadius.circular(16),
               boxShadow: [
                 BoxShadow(
@@ -427,7 +435,7 @@ class _HomeExplorePageState extends State<HomeExplorePage> {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF1F7A4C),
+                          color: _primaryGreen,
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
@@ -453,9 +461,10 @@ class _HomeExplorePageState extends State<HomeExplorePage> {
                         resep.judul,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 13,
+                          color: titleColor,
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -463,7 +472,7 @@ class _HomeExplorePageState extends State<HomeExplorePage> {
                         children: [
                           const Icon(
                             Icons.public_outlined,
-                            color: Color(0xFF237A4B),
+                            color: _primaryGreen,
                             size: 13,
                           ),
                           const SizedBox(width: 4),
@@ -474,7 +483,7 @@ class _HomeExplorePageState extends State<HomeExplorePage> {
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 fontSize: 11,
-                                color: Colors.grey,
+                                color: _textMuted,
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
@@ -492,6 +501,228 @@ class _HomeExplorePageState extends State<HomeExplorePage> {
     );
   }
 
+  Widget _buildBerandaContent(List<ResepItem> previewRekomendasi) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final titleColor = isDark ? Colors.white : _textDark;
+    final cardColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
+    final userName = FirebaseAuth.instance.currentUser?.displayName;
+    final displayName =
+        (userName != null && userName.trim().isNotEmpty) ? userName : 'Sobat Kos';
+
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Halo, $displayName! 👋',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          color: titleColor,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _softGreen,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: const Text(
+                          '💰 Budget Hari Ini: Rp15.000',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: _primaryGreen,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Row(
+                  children: [
+                    IconButton(
+                      onPressed: () {},
+                      icon: Icon(
+                        Icons.notifications_none_rounded,
+                        color: isDark ? Colors.white70 : _textDark,
+                      ),
+                    ),
+                    GestureDetector(
+                      onTap: () => setState(() => _selectedIndex = 2),
+                      child: const CircleAvatar(
+                        radius: 20,
+                        backgroundColor: _softGreen,
+                        child: Icon(Icons.person, color: _primaryGreen),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: cardColor,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: isDark ? Colors.white12 : const Color(0xFFE1ECE4),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      onTap: _bukaHalamanCari,
+                      borderRadius: BorderRadius.circular(12),
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 4),
+                        child: Row(
+                          children: [
+                            Icon(Icons.search_rounded, color: _textMuted),
+                            SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Cari resep hemat (telur, mi, tem...)',
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: _textMuted,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  InkWell(
+                    onTap: () => _bukaFilterBahan(),
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: _softGreen,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(
+                        Icons.tune_rounded,
+                        size: 18,
+                        color: _primaryGreen,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+
+            _buildBannerPromo(),
+            const SizedBox(height: 24),
+
+            Text(
+              'Pilih Bahan yang Ada',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: titleColor,
+              ),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 86,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: _bahanList.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 16),
+                itemBuilder: (context, index) {
+                  final item = _bahanList[index];
+                  return GestureDetector(
+                    onTap: () => _bukaResepBahan(item),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 58,
+                          height: 58,
+                          decoration: BoxDecoration(
+                            color: item.color,
+                            shape: BoxShape.circle,
+                          ),
+                          child: _gambarResep(
+                            item.gambar,
+                            width: 58,
+                            height: 58,
+                            shape: BoxShape.circle,
+                            iconSize: 24,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          item.nama,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: titleColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Rekomendasi Resep Hemat',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: titleColor,
+                  ),
+                ),
+                TextButton(
+                  onPressed: _bukaRekomendasiResep,
+                  child: const Text(
+                    'Lihat Semua >',
+                    style: TextStyle(
+                      color: _primaryGreen,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            _buildRekomendasiSection(previewRekomendasi),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final providerRecipes = context.watch<RecipeProvider>().recipes;
@@ -502,229 +733,24 @@ class _HomeExplorePageState extends State<HomeExplorePage> {
     final previewRekomendasi =
         sourceModels.take(2).map(ResepItem.fromRecipeModel).toList();
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F7F2),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Halo, Rika Aprilia! 👋',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF1F2923),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFE1F0E5),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: const Text(
-                          '💰 Budget Hari Ini: Rp15.000',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF237A4B),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  Row(
-                    children: [
-                      IconButton(
-                        onPressed: () {},
-                        icon: const Icon(
-                          Icons.notifications_none_rounded,
-                          color: Color(0xFF2D5E40),
-                        ),
-                      ),
-                      const CircleAvatar(
-                        radius: 20,
-                        backgroundColor: Color(0xFFD5E8DA),
-                        child: Icon(Icons.person, color: Color(0xFF237A4B)),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-
-              // Search bar -> SearchPage | Tombol filter -> SearchFilterPage
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Colors.grey.shade200),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: InkWell(
-                        onTap: _bukaHalamanCari,
-                        borderRadius: BorderRadius.circular(12),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.search_rounded, color: Colors.grey),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  'Cari resep hemat (telur, mi, tem...)',
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: Colors.grey.shade500,
-                                    fontSize: 14,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    InkWell(
-                      onTap: () => _bukaFilterBahan(),
-                      borderRadius: BorderRadius.circular(10),
-                      child: Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFE1F0E5),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Icon(
-                          Icons.tune_rounded,
-                          size: 18,
-                          color: Color(0xFF237A4B),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              _buildBannerPromo(),
-              const SizedBox(height: 24),
-
-              const Text(
-                'Pilih Bahan yang Ada',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF1F2923),
-                ),
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                height: 86,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: _bahanList.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 16),
-                  itemBuilder: (context, index) {
-                    final item = _bahanList[index];
-                    return GestureDetector(
-                      onTap: () => _bukaResepBahan(item),
-                      child: Column(
-                        children: [
-                          Container(
-                            width: 58,
-                            height: 58,
-                            decoration: BoxDecoration(
-                              color: item.color,
-                              shape: BoxShape.circle,
-                            ),
-                            child: _gambarResep(
-                              item.gambar,
-                              width: 58,
-                              height: 58,
-                              shape: BoxShape.circle,
-                              iconSize: 24,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            item.nama,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Rekomendasi Resep Hemat',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF1F2923),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: _bukaRekomendasiResep,
-                    child: const Text(
-                      'Lihat Semua >',
-                      style: TextStyle(
-                        color: Color(0xFF237A4B),
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              _buildRekomendasiSection(previewRekomendasi),
-            ],
-          ),
-        ),
+      backgroundColor: isDark ? const Color(0xFF121212) : _bgMint,
+      body: IndexedStack(
+        index: _selectedIndex,
+        children: [
+          _buildBerandaContent(previewRekomendasi),
+          const FavoritesPage(),
+          const SettingsPage(),
+        ],
       ),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _selectedIndex,
-        onTap: (index) {
-          if (index == 1) {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const FavoritesPage()),
-            );
-            return;
-          }
-          setState(() => _selectedIndex = index);
-        },
-        selectedItemColor: const Color(0xFF1F7A4C),
-        unselectedItemColor: Colors.grey,
-        backgroundColor: Colors.white,
+        onTap: (index) => setState(() => _selectedIndex = index),
+        selectedItemColor: _primaryGreen,
+        unselectedItemColor: const Color(0xFF8A948E),
+        backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
         items: const [
           BottomNavigationBarItem(
             icon: Icon(Icons.home_rounded),

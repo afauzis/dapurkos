@@ -54,6 +54,7 @@ class DapurKosApp extends StatelessWidget {
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
           themeMode: mode,
+          themeAnimationDuration: Duration.zero,
           home: const AuthGate(),
         );
       },
