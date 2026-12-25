@@ -10,7 +10,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._internal();
 
   static const String _dbName = 'dapurkos.db';
-  static const int _dbVersion = 3;
+  static const int _dbVersion = 5;
 
   static const String tableCachedRecipes = 'cached_recipes';
   static const String tableFavorites = 'favorites';
@@ -60,14 +60,28 @@ class DatabaseHelper {
         ingredients_json TEXT NOT NULL DEFAULT '[]',
         gambar TEXT NOT NULL,
         catatan_modifikasi TEXT NOT NULL DEFAULT '',
-        is_synced INTEGER NOT NULL DEFAULT 0
+        is_synced INTEGER NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL DEFAULT ''
       )
     ''');
   }
 
+  Future<void> _createRecipeModificationsTable(Database db) async {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS recipe_modifications (
+          recipe_id TEXT PRIMARY KEY,
+          recipe_name TEXT NOT NULL,
+          note TEXT NOT NULL,
+          is_synced INTEGER NOT NULL DEFAULT 0,
+          updated_at TEXT NOT NULL
+        )
+      ''');
+    }
+
   Future<void> _onCreate(Database db, int version) async {
     await _createCachedRecipesTable(db);
     await _createFavoritesTable(db);
+    await _createRecipeModificationsTable(db);
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
@@ -105,6 +119,16 @@ class DatabaseHelper {
         'ingredients_json',
         "TEXT NOT NULL DEFAULT '[]'",
       );
+    }
+
+    if (oldVersion < 5) {
+      await _addColumnIfMissing(
+        db,
+        tableFavorites,
+        'updated_at',
+        "TEXT NOT NULL DEFAULT ''",
+      );
+      await _createRecipeModificationsTable(db);
     }
   }
 

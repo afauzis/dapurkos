@@ -1,10 +1,24 @@
 ﻿
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 
 import '../models/favorite_model.dart';
 import '../models/user_model.dart';
+
+final fcmNotificationsNotifier = ValueNotifier([]);
+void addFcmNotification(RemoteMessage message) {
+  final title = message.notification?.title ?? 'Notifikasi';
+  final body = message.notification?.body ?? '';
+  final time = TimeOfDay.now();
+  final timeText =
+      '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+
+  fcmNotificationsNotifier.value = [
+    {'title': title, 'body': body, 'time': timeText},
+    ...fcmNotificationsNotifier.value,
+  ];
+}
 
 class FirebaseService {
   final FirebaseFirestore _firestore;

@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../services/firebase_service.dart';
 import '../models/recipe_model.dart';
 import '../pages/search_page.dart';
 import '../state/recipe_provider.dart';
@@ -216,6 +217,126 @@ class _HomeExplorePageState extends State<HomeExplorePage> {
       ),
     );
   }
+
+  void _showNotificationsSheet(bool isDark) {
+  showModalBottomSheet(
+    context: context,
+    backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
+    builder: (context) {
+      return SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+          child: ValueListenableBuilder(
+            valueListenable: fcmNotificationsNotifier,
+            builder: (context, notifications, _) {
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Notifikasi',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: isDark ? Colors.white : _textDark,
+                        ),
+                      ),
+                      if (notifications.isNotEmpty)
+                        TextButton(
+                          onPressed: () => fcmNotificationsNotifier.value = [],
+                          child: const Text('Hapus semua'),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  if (notifications.isEmpty)
+                    Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        child: Column(
+                          children: [
+                            Icon(
+                              Icons.notifications_off_outlined,
+                              size: 40,
+                              color: isDark ? Colors.white38 : Colors.grey,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Belum ada notifikasi baru',
+                              style: TextStyle(
+                                color: isDark ? Colors.white70 : Colors.grey[700],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  else
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 240),
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: notifications.length,
+                        separatorBuilder: (_, __) => const Divider(height: 1),
+                        itemBuilder: (context, index) {
+                          final item = notifications[index];
+                          return ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: const Icon(
+                              Icons.notifications_active_outlined,
+                              color: _primaryGreen,
+                            ),
+                            title: Text(
+                              item['title'] ?? '',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                color: isDark ? Colors.white : _textDark,
+                              ),
+                            ),
+                            subtitle: Text(
+                              item['body'] ?? '',
+                              style: TextStyle(
+                                color: isDark ? Colors.white70 : Colors.grey[700],
+                              ),
+                            ),
+                            trailing: Text(
+                              item['time'] ?? '',
+                              style: const TextStyle(fontSize: 12, color: Colors.grey),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _primaryGreen,
+                        foregroundColor: Colors.white,
+                      ),
+                      onPressed: () {
+                        Navigator.pop(context);
+                        setState(() => _selectedIndex = 2);
+                      },
+                      child: const Text('Atur Notifikasi di Akun Saya'),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      );
+    },
+  );
+}
 
   Widget _gambarResep(
     String path, {
@@ -562,12 +683,48 @@ class _HomeExplorePageState extends State<HomeExplorePage> {
                 ),
                 Row(
                   children: [
-                    IconButton(
-                      onPressed: () {},
-                      icon: Icon(
-                        Icons.notifications_none_rounded,
-                        color: isDark ? Colors.white70 : _textDark,
-                      ),
+                    ValueListenableBuilder(
+                      valueListenable: fcmNotificationsNotifier,
+                      builder: (context, notifications, _) {
+                        final count = notifications.length;
+                        return IconButton(
+                          onPressed: () => _showNotificationsSheet(isDark),
+                          icon: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Icon(
+                                Icons.notifications_none_rounded,
+                                color: isDark ? Colors.white70 : _textDark,
+                              ),
+                              if (count > 0)
+                                Positioned(
+                                  right: -3,
+                                  top: -3,
+                                  child: Container(
+                                    padding: const EdgeInsets.all(3),
+                                    decoration: const BoxDecoration(
+                                      color: Colors.red,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    constraints: const BoxConstraints(
+                                      minWidth: 16,
+                                      minHeight: 16,
+                                    ),
+                                    child: Text(
+                                      count > 9 ? '9+' : '$count',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        );
+                      },
                     ),
                     GestureDetector(
                       onTap: () => setState(() => _selectedIndex = 2),
