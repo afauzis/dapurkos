@@ -4,8 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/recipe_model.dart';
-import '../state/recipe_library_provider.dart';
 import '../state/recipe_provider.dart';
+import '../models/favorite_model.dart';
+import '../state/favorite_provider.dart';
 
 class DetailRecipePage extends StatefulWidget {
   final String recipeId;
@@ -44,12 +45,14 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
   }
 
   Future<void> _initLibraryAndNote() async {
-    final lib = context.read<RecipeLibraryProvider>();
-    if (!lib.isInitialized) {
-      await lib.loadLocalData();
-    }
+    final favProvider = context.read<FavoriteProvider>();
     if (!mounted || _loadedInitialNote) return;
-    _noteController.text = lib.modificationNote(_effectiveRecipeId);
+    final match = favProvider.favorites
+        .where((item) => item.idMeal == _effectiveRecipeId)
+        .toList();
+    if (match.isNotEmpty) {
+      _noteController.text = match.first.catatanModifikasi;
+    }
     _loadedInitialNote = true;
   }
 
@@ -141,8 +144,9 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
     final recipe = _recipe;
     if (recipe.id.trim().isEmpty) return;
 
-    final lib = context.read<RecipeLibraryProvider>();
-    final nowFav = await lib.toggleFavorite(recipe);
+    final favProvider = context.read<FavoriteProvider>();
+    final wasFav = favProvider.isFavorite(recipe.id);
+    await favProvider.toggleFavorite(recipe);
     if (!mounted) return;
 
     ScaffoldMessenger.of(context)
@@ -150,7 +154,7 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
       ..showSnackBar(
         SnackBar(
           content: Text(
-            nowFav ? 'Ditambahkan ke Favorit' : 'Dihapus dari Favorit',
+            !wasFav ? 'Ditambahkan ke Favorit' : 'Dihapus dari Favorit',
           ),
           duration: const Duration(seconds: 2),
         ),
@@ -163,19 +167,26 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
 
     setState(() => _savingNote = true);
     try {
-      await context
-          .read<RecipeLibraryProvider>()
-          .saveModification(recipe, _noteController.text);
+      final favProvider = context.read<FavoriteProvider>();
+      final note = _noteController.text.trim();
+
+      if (!favProvider.isFavorite(recipe.id)) {
+        await favProvider.addFavorite(
+          FavoriteModel.fromRecipe(recipe).copyWith(catatanModifikasi: note),
+        );
+      } else {
+        await favProvider.updateCatatan(recipe.id, note);
+      }
+
       if (!mounted) return;
       FocusScope.of(context).unfocus();
 
-      final isEmpty = _noteController.text.trim().isEmpty;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
             content: Text(
-              isEmpty
+              note.isEmpty
                   ? 'Catatan modifikasi dihapus'
                   : 'Catatan modifikasi tersimpan',
             ),
@@ -410,9 +421,15 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
   @override
   Widget build(BuildContext context) {
     final recipe = _recipe;
-    final lib = context.watch<RecipeLibraryProvider>();
-    final isFav = lib.isFavorite(recipe.id);
-    final savedMod = lib.modificationOf(recipe.id);
+    final favProvider = context.watch<FavoriteProvider>();
+    final isFav = favProvider.isFavorite(recipe.id);
+    final favMatch = favProvider.favorites
+        .where((item) => item.idMeal == recipe.id)
+        .toList();
+    final savedMod = (favMatch.isNotEmpty &&
+            favMatch.first.catatanModifikasi.trim().isNotEmpty)
+        ? favMatch.first
+        : null;
     final steps = _instructionSteps(recipe.instructions);
 
     return Scaffold(

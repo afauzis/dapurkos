@@ -55,7 +55,25 @@ class FirebaseService {
               .toList(),
         );
   }
-
+  Future<void> addReview({
+    required String recipeId,
+    required String recipeName,
+    required String author,
+    required int rating,
+    required String comment,
+    required String userId,
+  }) async {
+    await _firestore.collection('reviews').add({
+      'recipeId': recipeId,
+      'recipeName': recipeName,
+      'author': author,
+      'rating': rating,
+      'comment': comment,
+      'createdAt': FieldValue.serverTimestamp(),
+      'userId': userId,
+    });
+  }
+  
   Future<void> initMessaging({
     void Function(RemoteMessage message)? onForegroundMessage,
     void Function(RemoteMessage message)? onMessageOpened,

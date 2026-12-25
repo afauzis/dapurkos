@@ -2,13 +2,19 @@ import 'package:flutter/foundation.dart';
 
 import '../models/recipe_model.dart';
 import '../services/api_service.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import '../services/firebase_service.dart';
 
 enum RecipeStatus { initial, loading, loaded, empty, error, timeout }
 
 class RecipeProvider extends ChangeNotifier {
   final ApiService _apiService;
+  final FirebaseService _firebaseService;
 
-  RecipeProvider(this._apiService);
+  RecipeProvider(
+    this._apiService, {
+    FirebaseService? firebaseService,
+  }) : _firebaseService = firebaseService ?? FirebaseService();
 
   RecipeStatus status = RecipeStatus.initial;
   List<RecipeModel> recipes = [];
@@ -410,30 +416,34 @@ class RecipeProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final ok = await _apiService.submitReview(
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) {
+        reviewSuccess = false;
+        reviewMessage = 'Silakan login terlebih dahulu untuk mengirim ulasan.';
+        return false;
+      }
+
+      final displayAuthor = (user.displayName != null &&
+              user.displayName!.trim().isNotEmpty)
+          ? user.displayName!.trim()
+          : author;
+
+      await _firebaseService.addReview(
         recipeId: recipeId,
         recipeName: recipeName,
-        comment: comment,
+        author: displayAuthor,
         rating: rating,
-        author: author,
+        comment: comment.trim(),
+        userId: user.uid,
       );
 
-      reviewSuccess = ok;
-      reviewMessage = ok
-          ? 'Ulasan berhasil dikirim (simulasi).'
-          : 'Ulasan gagal dikirim.';
-
-      return ok;
-    } on ApiException catch (e) {
-      reviewSuccess = false;
-      reviewMessage = e.message;
-      return false;
+      reviewSuccess = true;
+      reviewMessage = 'Ulasan berhasil dikirim.';
+      return true;
     } catch (e) {
       reviewSuccess = false;
       reviewMessage = 'Terjadi kesalahan saat mengirim ulasan.';
-
       debugPrint('Review error: $e');
-
       return false;
     } finally {
       isSubmittingReview = false;

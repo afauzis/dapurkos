@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:provider/provider.dart';
 
 import 'firebase_options.dart';
@@ -25,7 +26,16 @@ Future<void> main() async {
   runApp(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => FavoriteProvider()),
+        ChangeNotifierProvider(
+          create: (_) {
+            final favProvider = FavoriteProvider();
+            favProvider.bindUser(FirebaseAuth.instance.currentUser?.uid);
+            FirebaseAuth.instance.authStateChanges().listen((user) {
+              favProvider.bindUser(user?.uid);
+            });
+            return favProvider;
+          },
+        ),
 
         // Provider untuk fitur resep
         ChangeNotifierProvider(
