@@ -74,7 +74,18 @@ class FirebaseService {
     });
   }
   
+  Future<void> saveMessagingId(String uid, String messagingId) async {
+    await _firestore.collection('users').doc(uid).set(
+      {
+        'fcmToken': messagingId,
+        'fcmUpdatedAt': FieldValue.serverTimestamp(),
+      },
+      SetOptions(merge: true),
+    );
+  }
+
   Future<void> initMessaging({
+    String? uid,
     void Function(RemoteMessage message)? onForegroundMessage,
     void Function(RemoteMessage message)? onMessageOpened,
   }) async {
@@ -85,11 +96,13 @@ class FirebaseService {
         sound: true,
       );
 
-      // Dengarkan Firebase Installation ID.
+      // Dengarkan Firebase Installation ID dan simpan ke Firestore.
       _messaging.onRegistered.listen(
-        (installationId) {
-          debugPrint('FCM berhasil terdaftar.');
-          debugPrint('Firebase Installation ID diterima.');
+        (installationId) async {
+          debugPrint('FCM berhasil terdaftar: $installationId');
+          if (uid != null && installationId.isNotEmpty) {
+            await saveMessagingId(uid, installationId);
+          }
         },
         onError: (error) {
           debugPrint('Gagal menerima Installation ID: $error');
@@ -99,19 +112,34 @@ class FirebaseService {
       // Daftarkan aplikasi ke Firebase Messaging.
       await _messaging.register();
 
-      debugPrint('FCM berhasil diinisialisasi.');
-
+      // Tangani notifikasi saat aplikasi dalam kondisi foreground.
       FirebaseMessaging.onMessage.listen((message) {
+        debugPrint('FCM foreground: ${message.notification?.title}');
         if (onForegroundMessage != null) {
           onForegroundMessage(message);
         }
       });
 
+      // Tangani notifikasi saat aplikasi dibuka dari background.
       FirebaseMessaging.onMessageOpenedApp.listen((message) {
+        debugPrint('FCM dibuka dari background: ${message.notification?.title}');
         if (onMessageOpened != null) {
           onMessageOpened(message);
         }
       });
+
+      // Tangani notifikasi saat aplikasi dibuka dari kondisi terminated.
+      final initialMessage = await _messaging.getInitialMessage();
+      if (initialMessage != null) {
+        debugPrint(
+          'FCM dibuka dari terminated: ${initialMessage.notification?.title}',
+        );
+        if (onMessageOpened != null) {
+          onMessageOpened(initialMessage);
+        }
+      }
+
+      debugPrint('FCM berhasil diinisialisasi.');
     } catch (e) {
       debugPrint('FCM gagal diinisialisasi: $e');
     }
