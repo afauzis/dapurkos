@@ -25,6 +25,7 @@ class _HistoryCachePageState extends State<HistoryCachePage> {
   @override
   void dispose() {
     _commentController.dispose();
+    _apiService.dispose();
     super.dispose();
   }
 
@@ -54,7 +55,7 @@ class _HistoryCachePageState extends State<HistoryCachePage> {
             backgroundColor: AppTheme.primaryGreen,
           ),
         );
-        Navigator.pop(context);
+        Navigator.pop(context, true);
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Gagal mengirim ulasan.')),
@@ -89,7 +90,9 @@ class _HistoryCachePageState extends State<HistoryCachePage> {
             children: List.generate(5, (index) {
               final starValue = index + 1;
               return IconButton(
-                onPressed: () => setState(() => _rating = starValue),
+                onPressed: _isSending
+                    ? null
+                    : () => setState(() => _rating = starValue),
                 icon: Icon(
                   starValue <= _rating
                       ? Icons.star_rounded
@@ -108,6 +111,7 @@ class _HistoryCachePageState extends State<HistoryCachePage> {
           const SizedBox(height: 8),
           TextField(
             controller: _commentController,
+            enabled: !_isSending,
             maxLines: 4,
             decoration: const InputDecoration(
               hintText: 'Bagaimana rasa dan estimasi biayanya?',

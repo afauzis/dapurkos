@@ -1,33 +1,64 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../models/recipe_model.dart';
 import '../pages/search_page.dart';
+import '../state/recipe_provider.dart';
+import 'detail_recipe_page.dart';
 import 'favorites_page.dart';
+import 'recommended_recipes_page.dart';
+import 'search_filter_page.dart';
 
 class BahanItem {
   final String nama;
+  final String mealDbIngredient;
   final String gambar;
   final Color color;
 
   const BahanItem({
     required this.nama,
+    required this.mealDbIngredient,
     required this.gambar,
     required this.color,
   });
 }
 
 class ResepItem {
+  final String id;
   final String judul;
-  final String harga;
-  final String rating;
-  final String waktu;
+  final String kategori;
+  final String area;
   final String gambar;
 
   const ResepItem({
+    required this.id,
     required this.judul,
-    required this.harga,
-    required this.rating,
-    required this.waktu,
+    required this.kategori,
+    required this.area,
     required this.gambar,
   });
+
+  factory ResepItem.fromRecipeModel(RecipeModel model) {
+    return ResepItem(
+      id: model.id,
+      judul: model.name,
+      kategori: model.category.isNotEmpty ? model.category : 'Resep',
+      area: model.area.isNotEmpty ? model.area : 'TheMealDB',
+      gambar: model.thumbnail,
+    );
+  }
+
+  RecipeModel toRecipeModel() {
+    return RecipeModel(
+      id: id,
+      name: judul,
+      category: kategori,
+      area: area,
+      instructions: '',
+      thumbnail: gambar,
+      ingredients: const [],
+    );
+  }
 }
 
 class HomeExplorePage extends StatefulWidget {
@@ -40,55 +71,138 @@ class HomeExplorePage extends StatefulWidget {
 class _HomeExplorePageState extends State<HomeExplorePage> {
   int _selectedIndex = 0;
 
+  // Mapping label Indonesia -> bahan TheMealDB (Tempe fallback ke Tofu)
   final List<BahanItem> _bahanList = const [
     BahanItem(
       nama: 'Telur',
+      mealDbIngredient: 'Egg',
       gambar: 'assets/images/telur_icon.jpg',
       color: Color(0xFFFFECB3),
     ),
     BahanItem(
       nama: 'Mie Instan',
+      mealDbIngredient: 'Noodles',
       gambar: 'assets/images/mie_icon.jpg',
       color: Color(0xFFFFE0B2),
     ),
     BahanItem(
       nama: 'Tempe',
+      mealDbIngredient: 'Tofu',
       gambar: 'assets/images/tempe_icon.jpg',
       color: Color(0xFFD7CCC8),
     ),
     BahanItem(
       nama: 'Tahu',
+      mealDbIngredient: 'Tofu',
       gambar: 'assets/images/tahu_icon.jpg',
       color: Color(0xFFFFF9C4),
     ),
     BahanItem(
       nama: 'Ayam',
+      mealDbIngredient: 'Chicken',
       gambar: 'assets/images/ayam_icon.jpg',
       color: Color(0xFFFFCDD2),
     ),
   ];
 
-  final List<ResepItem> _resepRekomendasi = const [
-    ResepItem(
-      judul: 'Nasi Goreng Tanggal Tua',
-      harga: 'Rp 8.000',
-      rating: '4.8',
-      waktu: '10 Menit',
-      gambar: 'assets/images/nasi_goreng.jpg',
-    ),
-    ResepItem(
-      judul: 'Telur Dadar Krispi Sambal',
-      harga: 'Rp 6.000',
-      rating: '4.8',
-      waktu: '12 Menit',
-      gambar: 'assets/images/telur_dadar.png',
-    ),
-  ];
+  List<RecipeModel> _dashboardRecipes = const [];
+  bool _isLoadingDashboard = false;
+  bool _requestedDashboard = false;
+  String? _dashboardError;
 
-  void _bukaHalamanPencarian() {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _loadDashboardRecipes();
+    });
+  }
+
+  Future<void> _loadDashboardRecipes({bool force = false}) async {
+    if (!force && _requestedDashboard && _dashboardRecipes.isNotEmpty) return;
+    _requestedDashboard = true;
+
+    setState(() {
+      _isLoadingDashboard = true;
+      _dashboardError = null;
+    });
+
+    try {
+      final provider = context.read<RecipeProvider>();
+      if (!force) {
+        final existing = provider.recipes.take(2).toList();
+        if (existing.length == 2) {
+          if (!mounted) return;
+          setState(() => _dashboardRecipes = existing);
+          return;
+        }
+      }
+
+      // Ambil daftar resep berbasis bahan TheMealDB tanpa merusak state pencarian utama
+      final fetched = await provider.searchRecipesForPreview('Chicken');
+      if (!mounted) return;
+      setState(() {
+        _dashboardRecipes = fetched.take(2).toList();
+        if (_dashboardRecipes.isEmpty) {
+          _dashboardError = 'Belum ada resep dari TheMealDB.';
+        }
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _dashboardError = 'Gagal memuat rekomendasi dari TheMealDB.';
+      });
+    } finally {
+      if (mounted) setState(() => _isLoadingDashboard = false);
+    }
+  }
+
+  void _bukaHalamanCari() {
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (context) => const SearchFilterPage()),
+      MaterialPageRoute(builder: (_) => const SearchPage()),
+    );
+  }
+
+  void _bukaFilterBahan({String? initialIngredient}) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SearchFilterPage(initialIngredient: initialIngredient),
+      ),
+    );
+  }
+
+  void _bukaResepBahan(BahanItem item) {
+    debugPrint('KLIK BAHAN -> ${item.nama} (${item.mealDbIngredient})');
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => RecommendedRecipesPage(
+          ingredient: item.mealDbIngredient,
+          title: 'Resep ${item.nama}',
+        ),
+      ),
+    );
+  }
+
+  void _bukaRekomendasiResep() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const RecommendedRecipesPage()),
+    );
+  }
+
+  void _bukaDetailResep(ResepItem item) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => DetailRecipePage(
+          recipeId: item.id,
+          initialRecipe: item.toRecipeModel(),
+        ),
+      ),
     );
   }
 
@@ -100,23 +214,34 @@ class _HomeExplorePageState extends State<HomeExplorePage> {
     BorderRadius? borderRadius,
     double iconSize = 32,
   }) {
-    final image = Image.asset(
-      path,
+    final isNetwork = path.startsWith('http://') || path.startsWith('https://');
+    final fallback = Container(
       width: width,
       height: height,
-      fit: BoxFit.cover,
-      errorBuilder: (_, __, ___) => Container(
-        width: width,
-        height: height,
-        color: const Color(0xFFE1ECE4),
-        alignment: Alignment.center,
-        child: Icon(
-          Icons.restaurant,
-          color: const Color(0xFF237A4B),
-          size: iconSize,
-        ),
+      color: const Color(0xFFE1ECE4),
+      alignment: Alignment.center,
+      child: Icon(
+        Icons.restaurant,
+        color: const Color(0xFF237A4B),
+        size: iconSize,
       ),
     );
+
+    final image = isNetwork
+        ? Image.network(
+            path,
+            width: width,
+            height: height,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => fallback,
+          )
+        : Image.asset(
+            path,
+            width: width,
+            height: height,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => fallback,
+          );
 
     if (shape == BoxShape.circle) {
       return ClipOval(child: image);
@@ -136,7 +261,6 @@ class _HomeExplorePageState extends State<HomeExplorePage> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            // Foto nasi goreng memenuhi sisi kanan banner
             Align(
               alignment: Alignment.centerRight,
               child: FractionallySizedBox(
@@ -151,8 +275,6 @@ class _HomeExplorePageState extends State<HomeExplorePage> {
                 ),
               ),
             ),
-
-            // Gradasi hijau pekat di kiri, memudar halus ke kanan
             Container(
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
@@ -168,8 +290,6 @@ class _HomeExplorePageState extends State<HomeExplorePage> {
                 ),
               ),
             ),
-
-            // Teks & tombol di sisi kiri
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
               child: Column(
@@ -187,7 +307,7 @@ class _HomeExplorePageState extends State<HomeExplorePage> {
                   ),
                   const SizedBox(height: 12),
                   ElevatedButton(
-                    onPressed: _bukaHalamanPencarian,
+                    onPressed: _bukaRekomendasiResep,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.white,
                       foregroundColor: const Color(0xFF128A52),
@@ -219,8 +339,169 @@ class _HomeExplorePageState extends State<HomeExplorePage> {
     );
   }
 
+  Widget _buildRekomendasiSection(List<ResepItem> previewRekomendasi) {
+    if (_isLoadingDashboard && previewRekomendasi.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 20),
+        child: Center(
+          child: CircularProgressIndicator(color: Color(0xFF1F7A4C)),
+        ),
+      );
+    }
+
+    if (previewRekomendasi.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          children: [
+            Text(
+              _dashboardError ?? 'Belum ada rekomendasi dari TheMealDB.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Color(0xFF5A655E), fontSize: 13),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: () => _loadDashboardRecipes(force: true),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF1F7A4C),
+                side: const BorderSide(color: Color(0xFF1F7A4C)),
+              ),
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const Text('Coba Lagi'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: previewRekomendasi.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        crossAxisSpacing: 14,
+        mainAxisSpacing: 14,
+        childAspectRatio: 0.80,
+      ),
+      itemBuilder: (context, index) {
+        final resep = previewRekomendasi[index];
+        return GestureDetector(
+          onTap: () => _bukaDetailResep(resep),
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.04),
+                  blurRadius: 8,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Stack(
+                  children: [
+                    _gambarResep(
+                      resep.gambar,
+                      height: 115,
+                      width: double.infinity,
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(16),
+                      ),
+                    ),
+                    Positioned(
+                      top: 8,
+                      left: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF1F7A4C),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          resep.kategori,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        resep.judul,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.public_outlined,
+                            color: Color(0xFF237A4B),
+                            size: 13,
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              resep.area,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: Colors.grey,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final providerRecipes = context.watch<RecipeProvider>().recipes;
+    final sourceModels = _dashboardRecipes.isNotEmpty
+        ? _dashboardRecipes
+        : providerRecipes;
+
+    final previewRekomendasi =
+        sourceModels.take(2).map(ResepItem.fromRecipeModel).toList();
+
     return Scaffold(
       backgroundColor: const Color(0xFFF6F7F2),
       body: SafeArea(
@@ -284,33 +565,50 @@ class _HomeExplorePageState extends State<HomeExplorePage> {
               ),
               const SizedBox(height: 20),
 
-              GestureDetector(
-                onTap: _bukaHalamanPencarian,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Colors.grey.shade200),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.search_rounded, color: Colors.grey),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          'Cari resep hemat (telur, mi, tem...)',
-                          style: TextStyle(
-                            color: Colors.grey.shade500,
-                            fontSize: 14,
+              // Search bar -> SearchPage | Tombol filter -> SearchFilterPage
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Colors.grey.shade200),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: InkWell(
+                        onTap: _bukaHalamanCari,
+                        borderRadius: BorderRadius.circular(12),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.search_rounded, color: Colors.grey),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  'Cari resep hemat (telur, mi, tem...)',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: Colors.grey.shade500,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
-                      Container(
-                        padding: const EdgeInsets.all(6),
+                    ),
+                    const SizedBox(width: 8),
+                    InkWell(
+                      onTap: () => _bukaFilterBahan(),
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
                           color: const Color(0xFFE1F0E5),
                           borderRadius: BorderRadius.circular(10),
@@ -321,8 +619,8 @@ class _HomeExplorePageState extends State<HomeExplorePage> {
                           color: Color(0xFF237A4B),
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 20),
@@ -348,10 +646,9 @@ class _HomeExplorePageState extends State<HomeExplorePage> {
                   itemBuilder: (context, index) {
                     final item = _bahanList[index];
                     return GestureDetector(
-                      onTap: _bukaHalamanPencarian,
+                      onTap: () => _bukaResepBahan(item),
                       child: Column(
                         children: [
-                          // Full gambar lingkaran tanpa padding/ring
                           Container(
                             width: 58,
                             height: 58,
@@ -395,7 +692,7 @@ class _HomeExplorePageState extends State<HomeExplorePage> {
                     ),
                   ),
                   TextButton(
-                    onPressed: _bukaHalamanPencarian,
+                    onPressed: _bukaRekomendasiResep,
                     child: const Text(
                       'Lihat Semua >',
                       style: TextStyle(
@@ -407,122 +704,8 @@ class _HomeExplorePageState extends State<HomeExplorePage> {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: _resepRekomendasi.length,
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 14,
-                  mainAxisSpacing: 14,
-                  childAspectRatio: 0.80,
-                ),
-                itemBuilder: (context, index) {
-                  final resep = _resepRekomendasi[index];
-                  return Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.04),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Stack(
-                          children: [
-                            _gambarResep(
-                              resep.gambar,
-                              height: 115,
-                              width: double.infinity,
-                              borderRadius: const BorderRadius.vertical(
-                                top: Radius.circular(16),
-                              ),
-                            ),
-                            Positioned(
-                              top: 8,
-                              left: 8,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF1F7A4C),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Text(
-                                  resep.harga,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.all(10),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                resep.judul,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 13,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Row(
-                                children: [
-                                  const Icon(
-                                    Icons.star,
-                                    color: Colors.amber,
-                                    size: 14,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    resep.rating,
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  const Icon(
-                                    Icons.timer_outlined,
-                                    color: Colors.grey,
-                                    size: 13,
-                                  ),
-                                  const SizedBox(width: 2),
-                                  Text(
-                                    resep.waktu,
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      color: Colors.grey,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
+              const SizedBox(height: 4),
+              _buildRekomendasiSection(previewRekomendasi),
             ],
           ),
         ),

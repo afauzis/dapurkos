@@ -1,116 +1,456 @@
-
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 
 import '../models/recipe_model.dart';
 import '../services/api_service.dart';
 
+enum RecipeStatus { initial, loading, loaded, empty, error, timeout }
+
 class RecipeProvider extends ChangeNotifier {
   final ApiService _apiService;
 
-  RecipeProvider({ApiService? apiService})
-      : _apiService = apiService ?? ApiService();
+  RecipeProvider(this._apiService);
 
-  List<RecipeModel> _recipes = [];
+  RecipeStatus status = RecipeStatus.initial;
+  List<RecipeModel> recipes = [];
+  RecipeModel? selectedRecipe;
+  String lastQuery = '';
+  String? errorMessage;
 
-  bool _isLoading = false;
-  String? _errorMessage;
-  bool _isSubmittingReview = false;
+  bool isSubmittingReview = false;
+  String? reviewMessage;
+  bool reviewSuccess = false;
 
-  List<RecipeModel> get recipes => _recipes;
-  bool get isLoading => _isLoading;
-  String? get errorMessage => _errorMessage;
+  // ==========================================
+  // DAFTAR BAHAN DARI THEMEALDB
+  // ==========================================
 
-  bool get isEmpty =>
-      !_isLoading &&
-      _errorMessage == null &&
-      _recipes.isEmpty;
+  List<String> ingredients = [];
 
-  bool get isSubmittingReview => _isSubmittingReview;
+  bool isLoadingIngredients = false;
+  String? ingredientErrorMessage;
 
-  // Mengambil resep berdasarkan nama.
-  Future<void> fetchRecipes(String query) async {
-    _isLoading = true;
-    _errorMessage = null;
+  int _ingredientRequestId = 0;
+
+  Future<void> loadIngredients() async {
+    // Jika daftar bahan sudah tersedia, tidak perlu
+    // mengambilnya kembali setiap kali halaman dibuka.
+    if (ingredients.isNotEmpty) return;
+
+    final requestId = ++_ingredientRequestId;
+
+    isLoadingIngredients = true;
+    ingredientErrorMessage = null;
     notifyListeners();
 
     try {
-      _recipes = await _apiService.searchRecipes(query);
-    } on TimeoutException {
-      _errorMessage =
-          'Koneksi timeout. Periksa jaringan internetmu.';
-      _recipes = [];
+      final results = await _apiService.getIngredients();
+
+      if (requestId != _ingredientRequestId) return;
+
+      ingredients = results;
+    } on ApiException catch (e) {
+      if (requestId != _ingredientRequestId) return;
+
+      ingredientErrorMessage = e.message;
     } catch (e) {
-      _errorMessage = 'Terjadi kesalahan: $e';
-      _recipes = [];
+      if (requestId != _ingredientRequestId) return;
+
+      ingredientErrorMessage =
+          'Terjadi kesalahan saat mengambil daftar bahan.';
+
+      debugPrint('Load ingredients error: $e');
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (requestId == _ingredientRequestId) {
+        isLoadingIngredients = false;
+        notifyListeners();
+      }
     }
   }
 
-  // Mengambil resep berdasarkan bahan.
-  Future<void> fetchRecipesByIngredient(
-    String ingredient,
+  // ==========================================
+  // PENCARIAN RESEP BERDASARKAN NAMA
+  // ==========================================
+
+  Future<void> search(String query) async {
+    final clean = query.trim();
+
+    if (clean.isEmpty) {
+      _requestId++;
+      recipes = [];
+      lastQuery = '';
+      errorMessage = null;
+      status = RecipeStatus.initial;
+      notifyListeners();
+      return;
+    }
+
+    final requestId = ++_requestId;
+
+    lastQuery = clean;
+    status = RecipeStatus.loading;
+    errorMessage = null;
+    recipes = [];
+    notifyListeners();
+
+    try {
+      final results = await _apiService.searchRecipes(clean);
+
+      if (requestId != _requestId) return;
+
+      recipes = results;
+      status = results.isEmpty
+          ? RecipeStatus.empty
+          : RecipeStatus.loaded;
+    } on ApiException catch (e) {
+      if (requestId != _requestId) return;
+
+      errorMessage = e.message;
+      status = e.isTimeout
+          ? RecipeStatus.timeout
+          : RecipeStatus.error;
+    } catch (e) {
+      if (requestId != _requestId) return;
+
+      errorMessage = 'Terjadi kesalahan saat mencari resep.';
+      status = RecipeStatus.error;
+
+      debugPrint('Search error: $e');
+    } finally {
+      if (requestId == _requestId) {
+        notifyListeners();
+      }
+    }
+  }
+
+  // ==========================================
+  // PENCARIAN BERDASARKAN SATU BAHAN
+  // ==========================================
+
+  Future<void> searchByIngredient(String ingredient) async {
+    final clean = ingredient.trim();
+
+    if (clean.isEmpty) {
+      _requestId++;
+      recipes = [];
+      lastQuery = '';
+      errorMessage = null;
+      status = RecipeStatus.initial;
+      notifyListeners();
+      return;
+    }
+
+    final requestId = ++_requestId;
+
+    lastQuery = clean;
+    status = RecipeStatus.loading;
+    errorMessage = null;
+    recipes = [];
+    notifyListeners();
+
+    try {
+      final results =
+          await _apiService.searchRecipesByIngredient(clean);
+
+      if (requestId != _requestId) return;
+
+      recipes = results;
+      status = results.isEmpty
+          ? RecipeStatus.empty
+          : RecipeStatus.loaded;
+    } on ApiException catch (e) {
+      if (requestId != _requestId) return;
+
+      errorMessage = e.message;
+      status = e.isTimeout
+          ? RecipeStatus.timeout
+          : RecipeStatus.error;
+    } catch (e) {
+      if (requestId != _requestId) return;
+
+      errorMessage = 'Terjadi kesalahan saat mencari bahan.';
+      status = RecipeStatus.error;
+
+      debugPrint('Ingredient search error: $e');
+    } finally {
+      if (requestId == _requestId) {
+        notifyListeners();
+      }
+    }
+  }
+
+  // ==========================================
+  // PREVIEW DASHBOARD (TANPA MENIMPA STATE UTAMA)
+  // ==========================================
+
+  Future<List<RecipeModel>> searchRecipesForPreview(String ingredient) async {
+    final clean = ingredient.trim();
+    if (clean.isEmpty) return const [];
+
+    try {
+      return await _apiService.searchRecipesByIngredient(clean);
+    } catch (e) {
+      debugPrint('Preview recipes error: $e');
+      return const [];
+    }
+  }
+
+  // ==========================================
+  // PENCARIAN BERDASARKAN BEBERAPA BAHAN
+  // DIPERTAHANKAN UNTUK KODE LAMA
+  // ==========================================
+
+  Future<void> searchByIngredients(
+    List<String> ingredients,
   ) async {
-    _isLoading = true;
-    _errorMessage = null;
+    final cleanIngredients = ingredients
+        .map((item) => item.trim())
+        .where((item) => item.isNotEmpty)
+        .toSet()
+        .toList();
+
+    if (cleanIngredients.isEmpty) {
+      _requestId++;
+      recipes = [];
+      lastQuery = '';
+      errorMessage = null;
+      status = RecipeStatus.initial;
+      notifyListeners();
+      return;
+    }
+
+    final requestId = ++_requestId;
+
+    lastQuery = cleanIngredients.join(', ');
+    status = RecipeStatus.loading;
+    errorMessage = null;
+    recipes = [];
     notifyListeners();
 
     try {
-      _recipes = await _apiService.searchRecipesByIngredient(
-        ingredient,
+      final results = await _apiService.searchRecipesByIngredients(
+        cleanIngredients,
       );
-    } on TimeoutException {
-      _errorMessage =
-          'Koneksi timeout. Periksa jaringan internetmu.';
-      _recipes = [];
+
+      if (requestId != _requestId) return;
+
+      recipes = results;
+
+      status = results.isEmpty
+          ? RecipeStatus.empty
+          : RecipeStatus.loaded;
+    } on ApiException catch (e) {
+      if (requestId != _requestId) return;
+
+      errorMessage = e.message;
+
+      status = e.isTimeout
+          ? RecipeStatus.timeout
+          : RecipeStatus.error;
     } catch (e) {
-      _errorMessage = 'Terjadi kesalahan: $e';
-      _recipes = [];
+      if (requestId != _requestId) return;
+
+      errorMessage = 'Terjadi kesalahan saat mencari resep '
+          'berdasarkan beberapa bahan.';
+
+      status = RecipeStatus.error;
+
+      debugPrint('Multiple ingredient search error: $e');
     } finally {
-      _isLoading = false;
+      if (requestId == _requestId) {
+        notifyListeners();
+      }
+    }
+  }
+
+  // ==========================================
+  // FILTER BERDASARKAN KATEGORI
+  // ==========================================
+
+  Future<void> filterByCategory(String category) async {
+    final clean = category.trim();
+
+    if (clean.isEmpty) {
+      _requestId++;
+      recipes = [];
+      lastQuery = '';
+      errorMessage = null;
+      status = RecipeStatus.initial;
+      notifyListeners();
+      return;
+    }
+
+    final requestId = ++_requestId;
+
+    lastQuery = clean;
+    status = RecipeStatus.loading;
+    errorMessage = null;
+    recipes = [];
+    notifyListeners();
+
+    try {
+      final results = await _apiService.filterByCategory(clean);
+
+      if (requestId != _requestId) return;
+
+      recipes = results;
+      status = results.isEmpty
+          ? RecipeStatus.empty
+          : RecipeStatus.loaded;
+    } on ApiException catch (e) {
+      if (requestId != _requestId) return;
+
+      errorMessage = e.message;
+      status = e.isTimeout
+          ? RecipeStatus.timeout
+          : RecipeStatus.error;
+    } catch (e) {
+      if (requestId != _requestId) return;
+
+      errorMessage = 'Terjadi kesalahan saat memfilter resep.';
+      status = RecipeStatus.error;
+
+      debugPrint('Category filter error: $e');
+    } finally {
+      if (requestId == _requestId) {
+        notifyListeners();
+      }
+    }
+  }
+
+  // ==========================================
+  // DETAIL RESEP
+  // ==========================================
+
+  Future<RecipeModel?> loadDetail(
+    String id, {
+    RecipeModel? fallback,
+  }) async {
+    final requestId = ++_requestId;
+
+    selectedRecipe = fallback;
+
+    status = RecipeStatus.loading;
+    errorMessage = null;
+    notifyListeners();
+
+    try {
+      final detail = await _apiService.getRecipeDetail(id);
+
+      if (requestId != _requestId) return selectedRecipe;
+
+      if (detail == null) {
+        if (fallback != null) {
+          selectedRecipe = fallback;
+          status = RecipeStatus.loaded;
+        } else {
+          selectedRecipe = null;
+          status = RecipeStatus.empty;
+        }
+
+        return selectedRecipe;
+      }
+
+      selectedRecipe = detail;
+      status = RecipeStatus.loaded;
+
+      return detail;
+    } on ApiException catch (e) {
+      if (requestId != _requestId) return selectedRecipe;
+
+      errorMessage = e.message;
+      status = e.isTimeout
+          ? RecipeStatus.timeout
+          : RecipeStatus.error;
+
+      return selectedRecipe;
+    } catch (e) {
+      if (requestId != _requestId) return selectedRecipe;
+
+      errorMessage = 'Terjadi kesalahan saat memuat detail resep.';
+      status = RecipeStatus.error;
+
+      debugPrint('Detail error: $e');
+
+      return selectedRecipe;
+    } finally {
+      if (requestId == _requestId) {
+        notifyListeners();
+      }
+    }
+  }
+
+  // ==========================================
+  // CACHE
+  // ==========================================
+
+  void hydrateFromCache(List<RecipeModel> cachedRecipes) {
+    if (recipes.isEmpty && cachedRecipes.isNotEmpty) {
+      _requestId++;
+      recipes = cachedRecipes;
+      status = RecipeStatus.loaded;
+      errorMessage = null;
       notifyListeners();
     }
   }
 
-  // Mengambil detail lengkap satu resep.
-  Future<RecipeModel?> getRecipeDetail(String id) async {
-    try {
-      return await _apiService.getRecipeDetail(id);
-    } on TimeoutException {
-      _errorMessage =
-          'Koneksi timeout. Periksa jaringan internetmu.';
-      return null;
-    } catch (e) {
-      _errorMessage = 'Gagal mengambil detail resep: $e';
-      return null;
-    }
-  }
+  // ==========================================
+  // KIRIM ULASAN
+  // ==========================================
 
-  // Mengirim ulasan resep.
-  Future<bool> sendReview({
+  Future<bool> submitReview({
     required String recipeId,
     required String recipeName,
     required String comment,
     required int rating,
+    String author = 'Mahasiswa Kos',
   }) async {
-    _isSubmittingReview = true;
+    isSubmittingReview = true;
+    reviewMessage = null;
+    reviewSuccess = false;
     notifyListeners();
 
     try {
-      return await _apiService.submitReview(
+      final ok = await _apiService.submitReview(
         recipeId: recipeId,
         recipeName: recipeName,
         comment: comment,
         rating: rating,
+        author: author,
       );
-    } catch (_) {
+
+      reviewSuccess = ok;
+      reviewMessage = ok
+          ? 'Ulasan berhasil dikirim (simulasi).'
+          : 'Ulasan gagal dikirim.';
+
+      return ok;
+    } on ApiException catch (e) {
+      reviewSuccess = false;
+      reviewMessage = e.message;
+      return false;
+    } catch (e) {
+      reviewSuccess = false;
+      reviewMessage = 'Terjadi kesalahan saat mengirim ulasan.';
+
+      debugPrint('Review error: $e');
+
       return false;
     } finally {
-      _isSubmittingReview = false;
+      isSubmittingReview = false;
       notifyListeners();
     }
   }
+
+  // ==========================================
+  // RESET PESAN ULASAN
+  // ==========================================
+
+  void clearReviewMessage() {
+    reviewMessage = null;
+    reviewSuccess = false;
+    notifyListeners();
+  }
+
+  // Mencegah hasil request lama menimpa hasil terbaru.
+  int _requestId = 0;
 }

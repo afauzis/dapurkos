@@ -1,64 +1,61 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-class HasilResep {
-  final String judul;
-  final String gambar;
+import '../models/recipe_model.dart';
+import '../state/recipe_provider.dart';
+import 'detail_recipe_page.dart';
 
-  const HasilResep({
-    required this.judul,
-    required this.gambar,
-  });
-}
-
-class SearchFilterPage extends StatefulWidget {
-  const SearchFilterPage({super.key});
+class SearchPage extends StatefulWidget {
+  const SearchPage({super.key});
 
   @override
-  State<SearchFilterPage> createState() => _SearchFilterPageState();
+  State<SearchPage> createState() => _SearchPageState();
 }
 
-class _SearchFilterPageState extends State<SearchFilterPage> {
+class _SearchPageState extends State<SearchPage> {
   final TextEditingController _searchController = TextEditingController();
+  bool _hasSearched = false;
 
-  final Map<String, Map<String, bool>> _bahanKategori = {
-    'Protein': {
-      'Telur Ayam': true,
-      'Tempe': true,
-      'Ayam Suwir': false,
-      'Tahu': false,
-    },
-    'Karbo': {
-      'Mie Instan': true,
-      'Nasi Sisa': true,
-      'Kentang': false,
-    },
-    'Bumbu & Sayur': {
-      'Bawang Merah': true,
-      'Cabai Rawit': true,
-      'Sawi': false,
-      'Kecap Manis': true,
-    },
-  };
-
-  final List<HasilResep> _hasilResep = const [
-    HasilResep(
-      judul: 'Tumis Tempe Telur Orak Arik',
-      gambar: 'assets/images/tempe_orek.jpg',
-    ),
-    HasilResep(
-      judul: 'Mie Nyemek Anak Kos',
-      gambar: 'assets/images/Mi_nyemekk.jpg',
-    ),
-  ];
-
-  int get _jumlahDipilih {
-    int count = 0;
-    _bahanKategori.forEach((_, items) {
-      items.forEach((_, selected) {
-        if (selected) count++;
-      });
+  @override
+  void initState() {
+    super.initState();
+    // Tampilkan beberapa menu awal saat halaman dibuka
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<RecipeProvider>().search('Egg');
     });
-    return count;
+  }
+
+  Future<void> _cariResep(String query) async {
+    final keyword = query.trim();
+
+    if (keyword.isEmpty) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Masukkan nama makanan terlebih dahulu.'),
+          ),
+        );
+      return;
+    }
+
+    FocusScope.of(context).unfocus();
+    setState(() => _hasSearched = true);
+
+    await context.read<RecipeProvider>().search(keyword);
+  }
+
+  void _bukaDetail(RecipeModel resep) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => DetailRecipePage(
+          recipeId: resep.id,
+          initialRecipe: resep,
+        ),
+      ),
+    );
   }
 
   @override
@@ -67,256 +64,337 @@ class _SearchFilterPageState extends State<SearchFilterPage> {
     super.dispose();
   }
 
+  Widget _buildKartuResep(RecipeModel resep) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 14),
+      color: Colors.white,
+      elevation: 1,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _bukaDetail(resep),
+        child: Row(
+          children: [
+            Image.network(
+              resep.thumbnail,
+              width: 115,
+              height: 115,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) {
+                return Container(
+                  width: 115,
+                  height: 115,
+                  color: const Color(0xFFE1ECE4),
+                  child: const Icon(
+                    Icons.restaurant,
+                    size: 35,
+                    color: Color(0xFF237A4B),
+                  ),
+                );
+              },
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      resep.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF1F2923),
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    Text(
+                      resep.category.isEmpty
+                          ? 'Kategori tidak tersedia'
+                          : resep.category,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF237A4B),
+                      ),
+                    ),
+                    const SizedBox(height: 9),
+                    const Row(
+                      children: [
+                        Icon(
+                          Icons.menu_book_rounded,
+                          size: 15,
+                          color: Color(0xFF237A4B),
+                        ),
+                        SizedBox(width: 5),
+                        Text(
+                          'Lihat detail resep',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Color(0xFF237A4B),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.only(right: 12),
+              child: Icon(
+                Icons.arrow_forward_ios_rounded,
+                size: 15,
+                color: Colors.grey,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHasil(RecipeProvider provider) {
+    switch (provider.status) {
+      case RecipeStatus.initial:
+        return const Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.search_rounded,
+                size: 55,
+                color: Color(0xFF9BB9A4),
+              ),
+              SizedBox(height: 12),
+              Text(
+                'Cari makanan yang ingin kamu masak.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.grey),
+              ),
+            ],
+          ),
+        );
+
+      case RecipeStatus.loading:
+        return const Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircularProgressIndicator(
+                color: Color(0xFF237A4B),
+              ),
+              SizedBox(height: 14),
+              Text(
+                'Sedang mencari resep...',
+                style: TextStyle(color: Colors.grey),
+              ),
+            ],
+          ),
+        );
+
+      case RecipeStatus.empty:
+        return const Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.search_off_rounded,
+                size: 55,
+                color: Colors.grey,
+              ),
+              SizedBox(height: 12),
+              Text(
+                'Resep tidak ditemukan.',
+                style: TextStyle(color: Colors.grey),
+              ),
+              SizedBox(height: 5),
+              Text(
+                'Coba gunakan nama makanan lainnya (misal: Chicken, Rice).',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.grey,
+                ),
+              ),
+            ],
+          ),
+        );
+
+      case RecipeStatus.error:
+      case RecipeStatus.timeout:
+        return Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.wifi_off_rounded,
+                size: 50,
+                color: Colors.grey,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                provider.errorMessage ??
+                    'Terjadi kesalahan saat mencari resep.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.grey),
+              ),
+              const SizedBox(height: 12),
+              ElevatedButton(
+                onPressed: () => _cariResep(
+                  _searchController.text.isEmpty ? 'Egg' : _searchController.text,
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF237A4B),
+                  foregroundColor: Colors.white,
+                ),
+                child: const Text('Coba Lagi'),
+              ),
+            ],
+          ),
+        );
+
+      case RecipeStatus.loaded:
+        if (provider.recipes.isEmpty) {
+          return const Center(
+            child: Text(
+              'Resep tidak ditemukan.',
+              style: TextStyle(color: Colors.grey),
+            ),
+          );
+        }
+
+        // Sebelum ditekan Cari, tampilkan maksimal 6 menu awal sebagai preview
+        final items = _hasSearched
+            ? provider.recipes
+            : provider.recipes.take(6).toList();
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              _hasSearched
+                  ? '${provider.recipes.length} resep ditemukan'
+                  : 'Pilihan menu awal (${items.length})',
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+                color: Color(0xFF237A4B),
+              ),
+            ),
+            const SizedBox(height: 12),
+            ...items.map(_buildKartuResep),
+          ],
+        );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final query = _searchController.text.trim().toLowerCase();
-
     return Scaffold(
       backgroundColor: const Color(0xFFF6F7F2),
       appBar: AppBar(
         backgroundColor: const Color(0xFFF6F7F2),
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Color(0xFF1F2923)),
           onPressed: () => Navigator.pop(context),
+          icon: const Icon(
+            Icons.arrow_back,
+            color: Color(0xFF1F2923),
+          ),
         ),
         title: const Text(
-          'Cari Resep Berdasarkan Bahan',
+          'Cari Resep',
           style: TextStyle(
             color: Color(0xFF1F2923),
-            fontSize: 16,
+            fontSize: 18,
             fontWeight: FontWeight.bold,
           ),
         ),
       ),
       body: Column(
         children: [
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 1. Kolom Ketik Bahan (tanpa Container border ganda)
-                  TextField(
-                    controller: _searchController,
-                    onChanged: (_) => setState(() {}),
-                    textInputAction: TextInputAction.search,
-                    decoration: InputDecoration(
-                      filled: true,
-                      fillColor: Colors.white,
-                      hintText: 'Ketik bahan yang tersedia di dapur...',
-                      hintStyle: const TextStyle(fontSize: 13, color: Colors.grey),
-                      prefixIcon: const Icon(Icons.search, color: Colors.grey),
-                      suffixIcon: _searchController.text.isEmpty
-                          ? null
-                          : IconButton(
-                              icon: const Icon(
-                                Icons.close,
-                                size: 18,
-                                color: Colors.grey,
-                              ),
-                              onPressed: () {
-                                _searchController.clear();
-                                setState(() {});
-                              },
-                            ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        vertical: 12,
-                        horizontal: 14,
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide(color: Colors.grey.shade300),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(
-                          color: Color(0xFF1F7A4C),
-                          width: 1.5,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+            child: TextField(
+              controller: _searchController,
+              textInputAction: TextInputAction.search,
+              onChanged: (_) => setState(() {}),
+              onSubmitted: _cariResep,
+              decoration: InputDecoration(
+                hintText: 'Search recipes (e.g. Fried Rice, Chicken)...',
+                hintStyle: const TextStyle(
+                  fontSize: 13,
+                  color: Colors.grey,
+                ),
+                prefixIcon: const Icon(
+                  Icons.search,
+                  color: Color(0xFF237A4B),
+                ),
+                suffixIcon: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_searchController.text.isNotEmpty)
+                      IconButton(
+                        onPressed: () {
+                          _searchController.clear();
+                          setState(() {});
+                        },
+                        icon: const Icon(
+                          Icons.close_rounded,
+                          color: Colors.grey,
                         ),
                       ),
+                    IconButton(
+                      onPressed: () => _cariResep(_searchController.text),
+                      icon: const Icon(
+                        Icons.arrow_forward_rounded,
+                        color: Colors.white,
+                      ),
+                      style: IconButton.styleFrom(
+                        backgroundColor: const Color(0xFF237A4B),
+                      ),
                     ),
+                  ],
+                ),
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(15),
+                  borderSide: BorderSide.none,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(15),
+                  borderSide: BorderSide(
+                    color: Colors.grey.shade200,
                   ),
-                  const SizedBox(height: 20),
-
-                  // 2. Checklist Bahan Berdasarkan Kategori
-                  const Text(
-                    'Bahan yang Kamu Punya (Pilih)',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                      color: Color(0xFF1F2923),
-                    ),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(15),
+                  borderSide: const BorderSide(
+                    color: Color(0xFF237A4B),
                   ),
-                  const SizedBox(height: 12),
-                  ..._bahanKategori.entries.map((entry) {
-                    final filteredBahan = entry.value.keys
-                        .where(
-                          (bahan) =>
-                              query.isEmpty ||
-                              bahan.toLowerCase().contains(query),
-                        )
-                        .toList();
-
-                    if (filteredBahan.isEmpty) {
-                      return const SizedBox.shrink();
-                    }
-
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          entry.key,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF237A4B),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        GridView.count(
-                          crossAxisCount: 2,
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          childAspectRatio: 3.8,
-                          children: filteredBahan.map((bahan) {
-                            return CheckboxListTile(
-                              contentPadding: EdgeInsets.zero,
-                              controlAffinity: ListTileControlAffinity.leading,
-                              activeColor: const Color(0xFF1F7A4C),
-                              dense: true,
-                              title: Text(
-                                bahan,
-                                style: const TextStyle(fontSize: 13),
-                              ),
-                              value: entry.value[bahan],
-                              onChanged: (val) {
-                                setState(() {
-                                  _bahanKategori[entry.key]![bahan] =
-                                      val ?? false;
-                                });
-                              },
-                            );
-                          }).toList(),
-                        ),
-                        const SizedBox(height: 8),
-                      ],
-                    );
-                  }),
-
-                  // 3. Ringkasan Bahan Terpilih & Kartu Resep
-                  const Divider(height: 24),
-                  Text(
-                    '$_jumlahDipilih Bahan Terpilih - ${_hasilResep.length} Resep Ditemukan',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 13,
-                      color: Color(0xFF1F7A4C),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    height: 165,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: _hasilResep.length,
-                      separatorBuilder: (_, __) => const SizedBox(width: 12),
-                      itemBuilder: (context, index) {
-                        final resep = _hasilResep[index];
-                        return Container(
-                          width: 150,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(14),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.04),
-                                blurRadius: 6,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              ClipRRect(
-                                borderRadius: const BorderRadius.vertical(
-                                  top: Radius.circular(14),
-                                ),
-                                child: Image.asset(
-                                  resep.gambar,
-                                  height: 100,
-                                  width: 150,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (context, error, stackTrace) =>
-                                      Container(
-                                    height: 100,
-                                    width: 150,
-                                    color: const Color(0xFFE1ECE4),
-                                    child: const Icon(
-                                      Icons.restaurant,
-                                      color: Color(0xFF237A4B),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.all(8.0),
-                                child: Text(
-                                  resep.judul,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                ],
+                ),
               ),
             ),
           ),
-
-          // 4. Tombol Bawah
-          Container(
-            padding: const EdgeInsets.all(16),
-            color: const Color(0xFFF6F7F2),
-            child: SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: ElevatedButton(
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        'Menampilkan resep dari $_jumlahDipilih bahan terpilih',
-                      ),
-                    ),
-                  );
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF1F7A4C),
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                child: Text(
-                  'Tampilkan ${_hasilResep.length} Resep Hemat',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                  ),
-                ),
-              ),
+          Expanded(
+            child: Consumer<RecipeProvider>(
+              builder: (context, provider, child) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: provider.status == RecipeStatus.loaded
+                      ? ListView(
+                          padding: const EdgeInsets.only(bottom: 20),
+                          children: [_buildHasil(provider)],
+                        )
+                      : _buildHasil(provider),
+                );
+              },
             ),
           ),
         ],

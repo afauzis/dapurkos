@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
+
 import 'firebase_options.dart';
 import 'theme/app_theme.dart';
 import 'auth_gate.dart';
-import 'state/favorite_provider.dart'; // sesuaikan path jika berbeda
+import 'state/favorite_provider.dart';
+
+// Tambahan untuk fitur resep
+import 'state/recipe_provider.dart';
+import 'state/recipe_library_provider.dart';
+import 'services/api_service.dart';
 
 final ValueNotifier<ThemeMode> themeModeNotifier =
     ValueNotifier<ThemeMode>(ThemeMode.light);
@@ -20,8 +26,14 @@ Future<void> main() async {
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => FavoriteProvider()),
-        // Jika nanti RecipeProvider dari Anggota 2 sudah ada, tinggal tambahkan di sini:
-        // ChangeNotifierProvider(create: (_) => RecipeProvider()),
+
+        // Provider untuk fitur resep
+        ChangeNotifierProvider(
+          create: (_) => RecipeProvider(ApiService()),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => RecipeLibraryProvider()..loadLocalData(),
+        ),
       ],
       child: const DapurKosApp(),
     ),
