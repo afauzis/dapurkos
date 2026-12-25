@@ -7,6 +7,8 @@ import '../main.dart';
 import '../services/auth_service.dart';
 import '../state/favorite_provider.dart';
 import '../state/recipe_library_provider.dart';
+import 'modified_notes_page.dart';
+import 'offline_recipes_page.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -57,23 +59,20 @@ class _SettingsPageState extends State<SettingsPage> {
     await prefs.setString(key, value);
   }
 
-  void _showModifiedNotesDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Catatan Modifikasi'),
-        content: const Text(
-          'Daftar resep yang sudah diberi catatan modifikasi akan tampil di sini.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text(
-              'Tutup',
-              style: TextStyle(color: _primaryGreen),
-            ),
-          ),
-        ],
+  void _openModifiedNotesPage() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const ModifiedNotesPage(),
+      ),
+    );
+  }
+
+  void _openOfflineCachePage() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const OfflineRecipesPage(),
       ),
     );
   }
@@ -167,9 +166,10 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _showOfflineSettingsDialog() async {
     bool tempOffline = _offlineMode;
-    await showDialog(
+
+    final saved = await showDialog<bool>(
       context: context,
-      builder: (context) => StatefulBuilder(
+      builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           title: const Text('Pengaturan & Offline Mode'),
           content: Column(
@@ -193,7 +193,7 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => Navigator.pop(dialogContext, false),
               child: const Text('Batal'),
             ),
             ElevatedButton(
@@ -201,26 +201,27 @@ class _SettingsPageState extends State<SettingsPage> {
                 backgroundColor: _primaryGreen,
                 foregroundColor: Colors.white,
               ),
-              onPressed: () async {
-                await _saveBool(_keyOfflineMode, tempOffline);
-                if (!mounted) return;
-                setState(() => _offlineMode = tempOffline);
-                if (context.mounted) Navigator.pop(context);
-                ScaffoldMessenger.of(this.context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      tempOffline
-                          ? 'Mode offline otomatis diaktifkan'
-                          : 'Mode offline otomatis dinonaktifkan',
-                    ),
-                    backgroundColor: _primaryGreen,
-                  ),
-                );
-              },
+              onPressed: () => Navigator.pop(dialogContext, true),
               child: const Text('Simpan'),
             ),
           ],
         ),
+      ),
+    );
+
+    if (saved != true) return;
+
+    await _saveBool(_keyOfflineMode, tempOffline);
+    if (!mounted) return;
+    setState(() => _offlineMode = tempOffline);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          tempOffline
+              ? 'Mode offline otomatis diaktifkan'
+              : 'Mode offline otomatis dinonaktifkan',
+        ),
+        backgroundColor: _primaryGreen,
       ),
     );
   }
@@ -295,7 +296,11 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
-    final favoriteCount = context.watch<FavoriteProvider>().favorites.length;
+    final favProvider = context.watch<FavoriteProvider>();
+    final favoriteCount = favProvider.favorites.length;
+    final modifiedNotesCount = favProvider.favorites
+        .where((item) => item.catatanModifikasi.trim().isNotEmpty)
+        .length;
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bgColor = isDark ? const Color(0xFF121212) : _bgMint;
@@ -312,7 +317,6 @@ class _SettingsPageState extends State<SettingsPage> {
         child: ListView(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           children: [
-            // Header
             Text(
               'Akun Saya',
               textAlign: TextAlign.center,
@@ -489,11 +493,11 @@ class _SettingsPageState extends State<SettingsPage> {
                     color: borderSide.color,
                   ),
                   _buildStatItem(
-                    '0',
+                    '$modifiedNotesCount',
                     'Catatan\nModifikasi',
                     textColor,
                     mutedColor,
-                    onTap: _showModifiedNotesDialog,
+                    onTap: _openModifiedNotesPage,
                   ),
                   Container(
                     height: 36,
@@ -505,6 +509,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     'Resep Tersimpan\nOffline (SQLite)',
                     textColor,
                     mutedColor,
+                    onTap: _openOfflineCachePage,
                   ),
                 ],
               ),
@@ -542,7 +547,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       style: TextStyle(fontSize: 14, color: textColor),
                     ),
                     trailing: Icon(Icons.chevron_right, color: mutedColor),
-                    onTap: _showModifiedNotesDialog,
+                    onTap: _openModifiedNotesPage,
                   ),
                   Divider(height: 1, color: borderSide.color),
                   ListTile(
@@ -568,10 +573,11 @@ class _SettingsPageState extends State<SettingsPage> {
                     value: _notifEnabled,
                     activeThumbColor: _primaryGreen,
                     onChanged: (val) async {
+                      final messenger = ScaffoldMessenger.of(context);
                       await _saveBool(_keyNotif, val);
                       if (!mounted) return;
                       setState(() => _notifEnabled = val);
-                      ScaffoldMessenger.of(context).showSnackBar(
+                      messenger.showSnackBar(
                         SnackBar(
                           content: Text(
                             val

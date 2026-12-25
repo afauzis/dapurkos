@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../models/recipe_model.dart';
 import '../state/recipe_provider.dart';
+import '../theme/app_theme.dart';
 import 'detail_recipe_page.dart';
 
 class RecommendedRecipesPage extends StatefulWidget {
@@ -51,7 +52,15 @@ class _RecommendedRecipesPageState extends State<RecommendedRecipesPage> {
     return times[index % times.length];
   }
 
-  Widget _buildRecipeCard(RecipeModel recipe, int index) {
+  Widget _buildRecipeCard(
+    RecipeModel recipe,
+    int index, {
+    required bool isDark,
+    required Color surfaceBg,
+    required Color onSurface,
+    required Color mutedText,
+    required Color accentGreen,
+  }) {
     final badgeText = _formatHarga(index);
 
     return GestureDetector(
@@ -68,11 +77,14 @@ class _RecommendedRecipesPageState extends State<RecommendedRecipesPage> {
       },
       child: Container(
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: surfaceBg,
           borderRadius: BorderRadius.circular(16),
+          border: isDark
+              ? Border.all(color: const Color(0xFF345A46).withValues(alpha: 0.6))
+              : null,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
+              color: Colors.black.withValues(alpha: isDark ? 0.22 : 0.04),
               blurRadius: 8,
               offset: const Offset(0, 3),
             ),
@@ -93,9 +105,15 @@ class _RecommendedRecipesPageState extends State<RecommendedRecipesPage> {
                           height: 115,
                           width: double.infinity,
                           fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => _buildFallbackImage(),
+                          errorBuilder: (_, __, ___) => _buildFallbackImage(
+                            isDark: isDark,
+                            accentGreen: accentGreen,
+                          ),
                         )
-                      : _buildFallbackImage(),
+                      : _buildFallbackImage(
+                          isDark: isDark,
+                          accentGreen: accentGreen,
+                        ),
                 ),
                 Positioned(
                   top: 8,
@@ -106,7 +124,9 @@ class _RecommendedRecipesPageState extends State<RecommendedRecipesPage> {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF1F7A4C),
+                      color: isDark
+                          ? const Color(0xFF25845F)
+                          : const Color(0xFF1F7A4C),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
@@ -132,10 +152,10 @@ class _RecommendedRecipesPageState extends State<RecommendedRecipesPage> {
                       recipe.name,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 13,
-                        color: Color(0xFF1F2923),
+                        color: onSurface,
                       ),
                     ),
                     Row(
@@ -148,15 +168,16 @@ class _RecommendedRecipesPageState extends State<RecommendedRecipesPage> {
                         const SizedBox(width: 4),
                         Text(
                           _formatRating(index),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
+                            color: onSurface,
                           ),
                         ),
                         const SizedBox(width: 8),
-                        const Icon(
+                        Icon(
                           Icons.timer_outlined,
-                          color: Colors.grey,
+                          color: mutedText,
                           size: 13,
                         ),
                         const SizedBox(width: 2),
@@ -165,9 +186,9 @@ class _RecommendedRecipesPageState extends State<RecommendedRecipesPage> {
                             _formatWaktu(index),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
-                              color: Colors.grey,
+                              color: mutedText,
                             ),
                           ),
                         ),
@@ -183,15 +204,18 @@ class _RecommendedRecipesPageState extends State<RecommendedRecipesPage> {
     );
   }
 
-  Widget _buildFallbackImage() {
+  Widget _buildFallbackImage({
+    required bool isDark,
+    required Color accentGreen,
+  }) {
     return Container(
       height: 115,
       width: double.infinity,
-      color: const Color(0xFFE1ECE4),
+      color: isDark ? const Color(0xFF234A37) : const Color(0xFFE1ECE4),
       alignment: Alignment.center,
-      child: const Icon(
+      child: Icon(
         Icons.restaurant,
-        color: Color(0xFF237A4B),
+        color: isDark ? const Color(0xFF8BE0B8) : accentGreen,
         size: 32,
       ),
     );
@@ -199,25 +223,37 @@ class _RecommendedRecipesPageState extends State<RecommendedRecipesPage> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final onSurface = theme.colorScheme.onSurface;
+
+    final scaffoldBg = isDark ? AppTheme.darkBg : const Color(0xFFF6F7F2);
+    final surfaceBg = isDark ? AppTheme.darkCard : Colors.white;
+    final accentGreen =
+        isDark ? const Color(0xFF58C99A) : const Color(0xFF237A4B);
+    final mutedText =
+        isDark ? const Color(0xFFA7B8AE) : const Color(0xFF6B7770);
+
     final provider = context.watch<RecipeProvider>();
     final pageTitle = widget.title ?? 'Rekomendasi Resep';
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F7F2),
+      backgroundColor: scaffoldBg,
       appBar: AppBar(
         title: Text(pageTitle),
-        backgroundColor: Colors.white,
-        foregroundColor: const Color(0xFF1F2923),
+        backgroundColor: surfaceBg,
+        foregroundColor: onSurface,
         elevation: 0,
       ),
       body: provider.status == RecipeStatus.loading
-          ? const Center(
-              child: CircularProgressIndicator(color: Color(0xFF237A4B)),
+          ? Center(
+              child: CircularProgressIndicator(color: accentGreen),
             )
           : provider.recipes.isEmpty
               ? Center(
                   child: Text(
                     'Belum ada resep untuk "${widget.ingredient}".',
+                    style: TextStyle(color: mutedText),
                   ),
                 )
               : GridView.builder(
@@ -230,7 +266,15 @@ class _RecommendedRecipesPageState extends State<RecommendedRecipesPage> {
                     childAspectRatio: 0.80,
                   ),
                   itemBuilder: (context, index) {
-                    return _buildRecipeCard(provider.recipes[index], index);
+                    return _buildRecipeCard(
+                      provider.recipes[index],
+                      index,
+                      isDark: isDark,
+                      surfaceBg: surfaceBg,
+                      onSurface: onSurface,
+                      mutedText: mutedText,
+                      accentGreen: accentGreen,
+                    );
                   },
                 ),
     );

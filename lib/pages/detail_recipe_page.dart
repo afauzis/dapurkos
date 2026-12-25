@@ -1,12 +1,14 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../models/recipe_model.dart';
-import '../state/recipe_provider.dart';
 import '../models/favorite_model.dart';
+import '../models/recipe_model.dart';
 import '../state/favorite_provider.dart';
+import '../state/recipe_provider.dart';
+import '../theme/app_theme.dart';
 
 class DetailRecipePage extends StatefulWidget {
   final String recipeId;
@@ -27,6 +29,7 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
 
   RecipeModel? _recipeData;
   bool _isLoadingDetail = false;
+  bool _togglingFavorite = false;
   String? _detailNotice;
   bool _savingNote = false;
   bool _loadedInitialNote = false;
@@ -44,81 +47,16 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
     });
   }
 
-  Future<void> _initLibraryAndNote() async {
-    final favProvider = context.read<FavoriteProvider>();
-    if (!mounted || _loadedInitialNote) return;
-    final match = favProvider.favorites
-        .where((item) => item.idMeal == _effectiveRecipeId)
-        .toList();
-    if (match.isNotEmpty) {
-      _noteController.text = match.first.catatanModifikasi;
-    }
-    _loadedInitialNote = true;
-  }
-
-  Future<void> _loadFullDetailIfNeeded() async {
-    final current = _recipeData;
-    final hasCompleteContent = current != null &&
-        current.instructions.trim().isNotEmpty &&
-        current.ingredients.isNotEmpty;
-
-    if (hasCompleteContent && _effectiveRecipeId.isNotEmpty) {
-      return;
-    }
-
-    if (_effectiveRecipeId.isEmpty) return;
-
-    setState(() {
-      _isLoadingDetail = true;
-      _detailNotice = null;
-    });
-
-    final recipeProvider = context.read<RecipeProvider>();
-    final fetched = await recipeProvider.loadDetail(
-      _effectiveRecipeId,
-      fallback: current,
-    );
-
-    if (!mounted) return;
-
-    setState(() {
-      if (fetched != null) {
-        _recipeData = RecipeModel(
-          id: fetched.id.isNotEmpty ? fetched.id : _effectiveRecipeId,
-          name: fetched.name.isNotEmpty
-              ? fetched.name
-              : (current?.name ?? 'Detail Resep'),
-          category: (fetched.category.isNotEmpty && fetched.category != '-')
-              ? fetched.category
-              : (current?.category ?? '-'),
-          area: (fetched.area.isNotEmpty && fetched.area != '-')
-              ? fetched.area
-              : (current?.area ?? '-'),
-          instructions: fetched.instructions.isNotEmpty
-              ? fetched.instructions
-              : (current?.instructions ?? ''),
-          thumbnail: fetched.thumbnail.isNotEmpty
-              ? fetched.thumbnail
-              : (current?.thumbnail ?? ''),
-          ingredients: fetched.ingredients.isNotEmpty
-              ? fetched.ingredients
-              : (current?.ingredients ?? const []),
-        );
-      }
-
-      if (recipeProvider.status == RecipeStatus.timeout ||
-          recipeProvider.status == RecipeStatus.error) {
-        _detailNotice = recipeProvider.errorMessage ??
-            'Menampilkan data tersimpan sementara.';
-      }
-      _isLoadingDetail = false;
-    });
-  }
-
   String get _effectiveRecipeId {
     final fromWidget = widget.recipeId.trim();
     if (fromWidget.isNotEmpty) return fromWidget;
     return _recipeData?.id.trim() ?? '';
+  }
+
+  String get _resolvedRecipeId {
+    final id = _recipe.id.trim();
+    if (id.isNotEmpty) return id;
+    return _effectiveRecipeId;
   }
 
   RecipeModel get _recipe {
@@ -134,6 +72,133 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
         );
   }
 
+  RecipeModel _mergeRecipe(RecipeModel? base, RecipeModel? incoming) {
+    final id = (incoming?.id.trim().isNotEmpty == true)
+        ? incoming!.id.trim()
+        : ((base?.id.trim().isNotEmpty == true)
+            ? base!.id.trim()
+            : _effectiveRecipeId);
+
+    final name = (incoming?.name.trim().isNotEmpty == true)
+        ? incoming!.name.trim()
+        : ((base?.name.trim().isNotEmpty == true)
+            ? base!.name.trim()
+            : 'Detail Resep');
+
+    final category = (incoming?.category.trim().isNotEmpty == true &&
+            incoming!.category != '-')
+        ? incoming.category.trim()
+        : ((base?.category.trim().isNotEmpty == true)
+            ? base!.category.trim()
+            : '-');
+
+    final area =
+        (incoming?.area.trim().isNotEmpty == true && incoming!.area != '-')
+            ? incoming.area.trim()
+            : ((base?.area.trim().isNotEmpty == true)
+                ? base!.area.trim()
+                : '-');
+
+    final instructions = (incoming?.instructions.trim().isNotEmpty == true)
+        ? incoming!.instructions
+        : (base?.instructions ?? '');
+
+    final thumbnail = (incoming?.thumbnail.trim().isNotEmpty == true)
+        ? incoming!.thumbnail.trim()
+        : (base?.thumbnail ?? '');
+
+    final ingredients = (incoming?.ingredients.isNotEmpty == true)
+        ? incoming!.ingredients
+        : (base?.ingredients ?? const <String>[]);
+
+    return RecipeModel(
+      id: id,
+      name: name,
+      category: category,
+      area: area,
+      instructions: instructions,
+      thumbnail: thumbnail,
+      ingredients: ingredients,
+    );
+  }
+
+  Future<void> _initLibraryAndNote() async {
+    final favProvider = context.read<FavoriteProvider>();
+    if (!mounted) return;
+
+    final id = _effectiveRecipeId;
+    if (id.isEmpty) return;
+
+    final matches =
+        favProvider.favorites.where((item) => item.idMeal.trim() == id).toList();
+    if (matches.isEmpty) return;
+
+    final fav = matches.first;
+    if (!_loadedInitialNote) {
+      _noteController.text = fav.catatanModifikasi;
+      _loadedInitialNote = true;
+    }
+
+    setState(() {
+      _recipeData = _mergeRecipe(_recipeData, fav.toRecipeModel());
+    });
+  }
+
+  Future<void> _loadFullDetailIfNeeded({bool forceRefresh = false}) async {
+    final id = _effectiveRecipeId;
+    if (id.isEmpty) return;
+
+    final current = _recipeData;
+    final hasCompleteContent = current != null &&
+        current.instructions.trim().isNotEmpty &&
+        current.ingredients.isNotEmpty;
+
+    if (!forceRefresh && hasCompleteContent) return;
+
+    setState(() {
+      _isLoadingDetail = true;
+      _detailNotice = null;
+    });
+
+    final recipeProvider = context.read<RecipeProvider>();
+    final fetched = await recipeProvider.loadDetail(id, fallback: current);
+    if (!mounted) return;
+
+    final merged = _mergeRecipe(current, fetched);
+    final hasLocalContent = merged.instructions.trim().isNotEmpty ||
+        merged.ingredients.isNotEmpty;
+
+    setState(() {
+      _recipeData = merged;
+      if (recipeProvider.status == RecipeStatus.timeout ||
+          recipeProvider.status == RecipeStatus.error) {
+        _detailNotice = hasLocalContent
+            ? 'Mode offline: menampilkan bahan & langkah dari penyimpanan lokal.'
+            : (recipeProvider.errorMessage ??
+                'Tidak ada koneksi internet. Periksa koneksi kamu.');
+      } else {
+        _detailNotice = null;
+      }
+      _isLoadingDetail = false;
+    });
+
+    if (hasLocalContent) {
+      final favProvider = context.read<FavoriteProvider>();
+      if (favProvider.isFavorite(id)) {
+        try {
+          await favProvider.addFavorite(
+            FavoriteModel.fromRecipe(
+              merged,
+              catatanModifikasi: _noteController.text.trim(),
+            ),
+          );
+        } catch (e, st) {
+          debugPrint('Gagal update cache favorit ($id): $e\n$st');
+        }
+      }
+    }
+  }
+
   @override
   void dispose() {
     _noteController.dispose();
@@ -141,46 +206,68 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
   }
 
   Future<void> _toggleFavorite() async {
+    if (_togglingFavorite) return;
     final recipe = _recipe;
-    if (recipe.id.trim().isEmpty) return;
+    final recipeId = _resolvedRecipeId;
+    if (recipeId.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('ID resep tidak valid')),
+        );
+      return;
+    }
 
     final favProvider = context.read<FavoriteProvider>();
-    final wasFav = favProvider.isFavorite(recipe.id);
-    await favProvider.toggleFavorite(recipe);
-    if (!mounted) return;
+    final wasFav = favProvider.isFavorite(recipeId);
 
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            !wasFav ? 'Ditambahkan ke Favorit' : 'Dihapus dari Favorit',
+    setState(() => _togglingFavorite = true);
+    try {
+      await favProvider.toggleFavorite(recipe);
+      if (!mounted) return;
+      final nowFav = favProvider.isFavorite(recipeId);
+      final isAdded = nowFav != wasFav ? nowFav : !wasFav;
+
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              isAdded ? 'Ditambahkan ke Favorit' : 'Dihapus dari Favorit',
+            ),
+            duration: const Duration(seconds: 2),
           ),
-          duration: const Duration(seconds: 2),
-        ),
-      );
+        );
+    } catch (e, st) {
+      debugPrint('Gagal toggleFavorite($recipeId): $e\n$st');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text('Gagal memperbarui favorit: $e')),
+        );
+    } finally {
+      if (mounted) setState(() => _togglingFavorite = false);
+    }
   }
 
-  Future<void> _saveModification() async {
+  Future<void> _saveModification({String? overrideNote}) async {
     final recipe = _recipe;
-    if (recipe.id.trim().isEmpty) return;
+    final recipeId = _resolvedRecipeId;
+    if (recipeId.isEmpty) return;
 
     setState(() => _savingNote = true);
     try {
       final favProvider = context.read<FavoriteProvider>();
-      final note = _noteController.text.trim();
+      final note = (overrideNote ?? _noteController.text).trim();
 
-      if (!favProvider.isFavorite(recipe.id)) {
-        await favProvider.addFavorite(
-          FavoriteModel.fromRecipe(recipe).copyWith(catatanModifikasi: note),
-        );
-      } else {
-        await favProvider.updateCatatan(recipe.id, note);
-      }
+      await favProvider.addFavorite(
+        FavoriteModel.fromRecipe(recipe, catatanModifikasi: note),
+      );
 
       if (!mounted) return;
       FocusScope.of(context).unfocus();
-
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
@@ -193,6 +280,14 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
             duration: const Duration(seconds: 2),
           ),
         );
+    } catch (e, st) {
+      debugPrint('Gagal simpan catatan($recipeId): $e\n$st');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text('Gagal menyimpan catatan: $e')),
+        );
     } finally {
       if (mounted) setState(() => _savingNote = false);
     }
@@ -200,7 +295,17 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
 
   Future<void> _clearModification() async {
     _noteController.clear();
-    await _saveModification();
+    await _saveModification(overrideNote: '');
+  }
+
+  Future<bool> _hasInternetConnection() async {
+    try {
+      final result = await InternetAddress.lookup('example.com')
+          .timeout(const Duration(seconds: 3));
+      return result.isNotEmpty && result.first.rawAddress.isNotEmpty;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<void> _openReviewSheet(BuildContext context) async {
@@ -209,18 +314,43 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
     int rating = 5;
     String? feedbackText;
     bool isFeedbackError = false;
+    bool isCheckingInternet = false;
 
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (sheetContext) {
         return StatefulBuilder(
           builder: (context, setModalState) {
+            final theme = Theme.of(context);
+            final isDark = theme.brightness == Brightness.dark;
             final provider = context.watch<RecipeProvider>();
-            final isSubmitting = provider.isSubmittingReview;
+            final isSubmitting =
+                provider.isSubmittingReview || isCheckingInternet;
+            final fieldFill = isDark
+                ? AppTheme.darkBg.withValues(alpha: 0.7)
+                : const Color(0xFFF6F7F2);
+            final accentGreen =
+                isDark ? const Color(0xFF58C99A) : const Color(0xFF1F7A4C);
+
+            void notifyOffline(String msg) {
+              setModalState(() {
+                isFeedbackError = true;
+                feedbackText = msg;
+              });
+              ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(
+                  SnackBar(
+                    content: Text(msg),
+                    duration: const Duration(seconds: 2),
+                  ),
+                );
+            }
 
             Future<void> submit() async {
               final comment = reviewController.text.trim();
@@ -233,17 +363,32 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
               }
 
               setModalState(() {
+                isCheckingInternet = true;
                 isFeedbackError = false;
                 feedbackText = null;
               });
 
+              final online = await _hasInternetConnection();
+              if (!context.mounted) return;
+              setModalState(() => isCheckingInternet = false);
+
+              if (!online) {
+                notifyOffline(
+                  'Pengiriman gagal. Periksa koneksi internet kamu',
+                );
+                return;
+              }
+
               try {
-                final ok = await context.read<RecipeProvider>().submitReview(
+                final ok = await context
+                    .read<RecipeProvider>()
+                    .submitReview(
                       recipeId: recipe.id.isNotEmpty ? recipe.id : '0',
                       recipeName: recipe.name,
                       comment: comment,
                       rating: rating,
-                    );
+                    )
+                    .timeout(const Duration(seconds: 8));
 
                 if (!context.mounted) return;
 
@@ -265,30 +410,25 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
                 } else {
                   final msg = provider.reviewMessage ??
                       provider.errorMessage ??
-                      'Gagal mengirim ulasan.';
-                  final isTimeoutMsg =
-                      msg.toLowerCase().contains('timeout') ||
-                          msg.toLowerCase().contains('waktu');
-                  setModalState(() {
-                    isFeedbackError = true;
-                    feedbackText = isTimeoutMsg
-                        ? 'Permintaan timeout. Periksa koneksi lalu coba lagi.'
-                        : msg;
-                  });
+                      'Pengiriman gagal. Periksa koneksi internet kamu';
+                  final isTimeoutMsg = msg.toLowerCase().contains('timeout') ||
+                      msg.toLowerCase().contains('waktu');
+                  notifyOffline(
+                    isTimeoutMsg
+                        ? 'Pengiriman gagal. Periksa koneksi internet kamu'
+                        : msg,
+                  );
                 }
               } on TimeoutException {
                 if (!context.mounted) return;
-                setModalState(() {
-                  isFeedbackError = true;
-                  feedbackText =
-                      'Permintaan timeout. Periksa koneksi lalu coba lagi.';
-                });
+                notifyOffline(
+                  'Pengiriman gagal. Periksa koneksi internet kamu',
+                );
               } catch (_) {
                 if (!context.mounted) return;
-                setModalState(() {
-                  isFeedbackError = true;
-                  feedbackText = 'Terjadi kesalahan saat mengirim ulasan.';
-                });
+                notifyOffline(
+                  'Pengiriman gagal. Periksa koneksi internet kamu',
+                );
               }
             }
 
@@ -303,12 +443,12 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Kirim Ulasan Resep',
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF1F2923),
+                      color: theme.colorScheme.onSurface,
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -317,7 +457,7 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
                     decoration: InputDecoration(
                       labelText: 'Rating',
                       filled: true,
-                      fillColor: const Color(0xFFF6F7F2),
+                      fillColor: fieldFill,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide: BorderSide.none,
@@ -333,8 +473,7 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
                         .toList(),
                     onChanged: isSubmitting
                         ? null
-                        : (value) =>
-                            setModalState(() => rating = value ?? 5),
+                        : (value) => setModalState(() => rating = value ?? 5),
                   ),
                   const SizedBox(height: 10),
                   TextField(
@@ -345,7 +484,7 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
                       labelText: 'Komentar ulasan',
                       hintText: 'Bagikan pengalaman memasak resep ini...',
                       filled: true,
-                      fillColor: const Color(0xFFF6F7F2),
+                      fillColor: fieldFill,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide: BorderSide.none,
@@ -359,7 +498,7 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
                       style: TextStyle(
                         color: isFeedbackError
                             ? const Color(0xFFD9383A)
-                            : const Color(0xFF1F7A4C),
+                            : accentGreen,
                         fontWeight: FontWeight.w600,
                         fontSize: 13,
                       ),
@@ -371,7 +510,7 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
                     child: ElevatedButton.icon(
                       onPressed: isSubmitting ? null : submit,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF1F7A4C),
+                        backgroundColor: accentGreen,
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
@@ -407,24 +546,119 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
   List<String> _instructionSteps(String raw) {
     final normalized = raw.replaceAll('\r\n', '\n').trim();
     if (normalized.isEmpty) return const [];
-
-    final splitLines = normalized
+    final lines = normalized
         .split(RegExp(r'\n+|\r+'))
         .map((line) => line.trim())
         .where((line) => line.isNotEmpty)
         .toList();
+    return lines.length > 1 ? lines : [normalized];
+  }
 
-    if (splitLines.length > 1) return splitLines;
-    return [normalized];
+  Widget _fallbackBanner({required bool isDark, required Color accent}) {
+    return Container(
+      height: 220,
+      width: double.infinity,
+      color: isDark ? const Color(0xFF234A37) : const Color(0xFFE1ECE4),
+      alignment: Alignment.center,
+      child: Icon(Icons.restaurant, size: 54, color: accent),
+    );
+  }
+
+  Widget _metaChip({
+    required IconData icon,
+    required String label,
+    required bool isDark,
+    required Color accent,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF234A37) : const Color(0xFFE1F0E5),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 15, color: accent),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: accent,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _sectionCard({
+    required String title,
+    required IconData icon,
+    required Color surfaceBg,
+    required Color titleColor,
+    required Color accentColor,
+    required Widget child,
+    Widget? trailing,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: surfaceBg,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 19, color: accentColor),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: titleColor,
+                  ),
+                ),
+              ),
+              if (trailing != null) trailing,
+            ],
+          ),
+          const SizedBox(height: 10),
+          child,
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final colorScheme = theme.colorScheme;
+
+    final scaffoldBg = isDark ? AppTheme.darkBg : const Color(0xFFF6F7F2);
+    final surfaceBg = isDark ? AppTheme.darkCard : Colors.white;
+    final fieldFill = isDark
+        ? AppTheme.darkBg.withValues(alpha: 0.7)
+        : const Color(0xFFF6F7F2);
+    final accentGreen =
+        isDark ? const Color(0xFF58C99A) : const Color(0xFF1F7A4C);
+    final mutedText =
+        isDark ? const Color(0xFFA7B8AE) : const Color(0xFF5A655E);
+
     final recipe = _recipe;
+    final recipeId = _resolvedRecipeId;
     final favProvider = context.watch<FavoriteProvider>();
-    final isFav = favProvider.isFavorite(recipe.id);
+    final isFav = recipeId.isNotEmpty && favProvider.isFavorite(recipeId);
     final favMatch = favProvider.favorites
-        .where((item) => item.idMeal == recipe.id)
+        .where((item) => item.idMeal.trim() == recipeId)
         .toList();
     final savedMod = (favMatch.isNotEmpty &&
             favMatch.first.catatanModifikasi.trim().isNotEmpty)
@@ -433,47 +667,31 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
     final steps = _instructionSteps(recipe.instructions);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F7F2),
+      backgroundColor: scaffoldBg,
       appBar: AppBar(
-        title: Text(
-          recipe.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        backgroundColor: Colors.white,
-        foregroundColor: const Color(0xFF1F2923),
+        title: Text(recipe.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+        backgroundColor: surfaceBg,
+        foregroundColor: colorScheme.onSurface,
         elevation: 0,
         actions: [
           IconButton(
             tooltip: isFav ? 'Hapus dari Favorit' : 'Simpan ke Favorit',
-            onPressed: _toggleFavorite,
+            onPressed: _togglingFavorite ? null : _toggleFavorite,
             icon: Icon(
               isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-              color: isFav ? const Color(0xFFD9383A) : const Color(0xFF1F2923),
+              color: isFav ? const Color(0xFFD9383A) : colorScheme.onSurface,
             ),
           ),
         ],
       ),
       body: RefreshIndicator(
-        onRefresh: () async {
-          _recipeData = RecipeModel(
-            id: recipe.id,
-            name: recipe.name,
-            category: recipe.category,
-            area: recipe.area,
-            instructions: '',
-            thumbnail: recipe.thumbnail,
-            ingredients: const [],
-          );
-          await _loadFullDetailIfNeeded();
-        },
+        onRefresh: () => _loadFullDetailIfNeeded(forceRefresh: true),
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Foto resep
               ClipRRect(
                 borderRadius: BorderRadius.circular(18),
                 child: recipe.thumbnail.isNotEmpty
@@ -482,68 +700,65 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
                         height: 220,
                         width: double.infinity,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => _fallbackBanner(),
+                        errorBuilder: (_, __, ___) =>
+                            _fallbackBanner(isDark: isDark, accent: accentGreen),
                       )
-                    : _fallbackBanner(),
+                    : _fallbackBanner(isDark: isDark, accent: accentGreen),
               ),
               const SizedBox(height: 14),
-
               if (_isLoadingDetail) ...[
-                const LinearProgressIndicator(color: Color(0xFF1F7A4C)),
+                LinearProgressIndicator(color: accentGreen),
                 const SizedBox(height: 10),
               ],
-
               if (_detailNotice != null) ...[
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFFF3CD),
+                    color: isDark
+                        ? const Color(0xFF4A3D16)
+                        : const Color(0xFFFFF3CD),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
                     _detailNotice!,
-                    style: const TextStyle(
-                      color: Color(0xFF856404),
+                    style: TextStyle(
+                      color: isDark
+                          ? const Color(0xFFFFE599)
+                          : const Color(0xFF856404),
                       fontSize: 13,
                     ),
                   ),
                 ),
                 const SizedBox(height: 12),
               ],
-
-              // Nama & tombol favorit
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
                     child: Text(
                       recipe.name,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF1F2923),
+                        color: colorScheme.onSurface,
                       ),
                     ),
                   ),
                   const SizedBox(width: 8),
                   TextButton.icon(
-                    onPressed: _toggleFavorite,
+                    onPressed: _togglingFavorite ? null : _toggleFavorite,
                     icon: Icon(
                       isFav
                           ? Icons.favorite_rounded
                           : Icons.favorite_border_rounded,
-                      color: isFav
-                          ? const Color(0xFFD9383A)
-                          : const Color(0xFF237A4B),
+                      color: isFav ? const Color(0xFFD9383A) : accentGreen,
                       size: 20,
                     ),
                     label: Text(
                       isFav ? 'Favorit' : 'Simpan',
                       style: TextStyle(
-                        color: isFav
-                            ? const Color(0xFFD9383A)
-                            : const Color(0xFF237A4B),
+                        color: isFav ? const Color(0xFFD9383A) : accentGreen,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -551,8 +766,6 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
                 ],
               ),
               const SizedBox(height: 8),
-
-              // Kategori & Asal/Area
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -560,25 +773,30 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
                   _metaChip(
                     icon: Icons.category_outlined,
                     label: recipe.category.isEmpty ? '-' : recipe.category,
+                    isDark: isDark,
+                    accent: accentGreen,
                   ),
                   _metaChip(
                     icon: Icons.public_outlined,
                     label: recipe.area.isEmpty ? '-' : recipe.area,
+                    isDark: isDark,
+                    accent: accentGreen,
                   ),
                 ],
               ),
               const SizedBox(height: 16),
-
-              // Daftar bahan beserta takaran
               _sectionCard(
                 title: 'Bahan & Takaran',
                 icon: Icons.shopping_basket_outlined,
+                surfaceBg: surfaceBg,
+                titleColor: colorScheme.onSurface,
+                accentColor: accentGreen,
                 child: recipe.ingredients.isEmpty
                     ? Text(
                         _isLoadingDetail
                             ? 'Memuat daftar bahan...'
                             : 'Daftar bahan belum tersedia.',
-                        style: const TextStyle(color: Color(0xFF5A655E)),
+                        style: TextStyle(color: mutedText),
                       )
                     : Column(
                         children: recipe.ingredients
@@ -588,21 +806,21 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
                                 child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Padding(
-                                      padding: EdgeInsets.only(top: 6),
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 6),
                                       child: Icon(
                                         Icons.circle,
                                         size: 7,
-                                        color: Color(0xFF1F7A4C),
+                                        color: accentGreen,
                                       ),
                                     ),
                                     const SizedBox(width: 10),
                                     Expanded(
                                       child: Text(
                                         item,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 14,
-                                          color: Color(0xFF1F2923),
+                                          color: colorScheme.onSurface,
                                         ),
                                       ),
                                     ),
@@ -614,17 +832,18 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
                       ),
               ),
               const SizedBox(height: 14),
-
-              // Langkah pembuatan
               _sectionCard(
                 title: 'Langkah Pembuatan',
                 icon: Icons.format_list_numbered_rounded,
+                surfaceBg: surfaceBg,
+                titleColor: colorScheme.onSurface,
+                accentColor: accentGreen,
                 child: steps.isEmpty
                     ? Text(
                         _isLoadingDetail
                             ? 'Memuat langkah pembuatan...'
                             : 'Langkah pembuatan belum tersedia.',
-                        style: const TextStyle(color: Color(0xFF5A655E)),
+                        style: TextStyle(color: mutedText),
                       )
                     : Column(
                         children: List.generate(steps.length, (index) {
@@ -637,8 +856,8 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
                                   width: 24,
                                   height: 24,
                                   alignment: Alignment.center,
-                                  decoration: const BoxDecoration(
-                                    color: Color(0xFF1F7A4C),
+                                  decoration: BoxDecoration(
+                                    color: accentGreen,
                                     shape: BoxShape.circle,
                                   ),
                                   child: Text(
@@ -654,10 +873,10 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
                                 Expanded(
                                   child: Text(
                                     steps[index],
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 14,
                                       height: 1.45,
-                                      color: Color(0xFF1F2923),
+                                      color: colorScheme.onSurface,
                                     ),
                                   ),
                                 ),
@@ -668,11 +887,12 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
                       ),
               ),
               const SizedBox(height: 14),
-
-              // Modifikasi / Catatan Pribadi
               _sectionCard(
                 title: 'Modifikasi / Catatan Pribadi',
                 icon: Icons.edit_note_rounded,
+                surfaceBg: surfaceBg,
+                titleColor: colorScheme.onSurface,
+                accentColor: accentGreen,
                 trailing: savedMod == null
                     ? null
                     : Container(
@@ -682,8 +902,12 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
                         ),
                         decoration: BoxDecoration(
                           color: savedMod.isSynced
-                              ? const Color(0xFFE1F0E5)
-                              : const Color(0xFFFFF3CD),
+                              ? (isDark
+                                  ? const Color(0xFF234A37)
+                                  : const Color(0xFFE1F0E5))
+                              : (isDark
+                                  ? const Color(0xFF4A3D16)
+                                  : const Color(0xFFFFF3CD)),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
@@ -692,8 +916,12 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
                             color: savedMod.isSynced
-                                ? const Color(0xFF237A4B)
-                                : const Color(0xFF856404),
+                                ? (isDark
+                                    ? const Color(0xFF8BE0B8)
+                                    : const Color(0xFF237A4B))
+                                : (isDark
+                                    ? const Color(0xFFFFE599)
+                                    : const Color(0xFF856404)),
                           ),
                         ),
                       ),
@@ -707,7 +935,7 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
                         hintText:
                             'Tulis perubahan bahan, takaran, atau tingkat pedas...',
                         filled: true,
-                        fillColor: const Color(0xFFF6F7F2),
+                        fillColor: fieldFill,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                           borderSide: BorderSide.none,
@@ -719,14 +947,15 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
                       children: [
                         Expanded(
                           child: ElevatedButton.icon(
-                            onPressed: _savingNote ? null : _saveModification,
+                            onPressed:
+                                _savingNote ? null : () => _saveModification(),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF1F7A4C),
+                              backgroundColor: accentGreen,
                               foregroundColor: Colors.white,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12),
                               ),
-                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              padding: const EdgeInsets.symmetric(vertical: 11),
                             ),
                             icon: _savingNote
                                 ? const SizedBox(
@@ -755,7 +984,7 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
                               ),
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 14,
-                                vertical: 12,
+                                vertical: 11,
                               ),
                             ),
                             child: const Text('Hapus'),
@@ -767,118 +996,26 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
                 ),
               ),
               const SizedBox(height: 14),
-
-              // Kirim Ulasan (POST JSONPlaceholder via RecipeProvider)
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
                   onPressed: () => _openReviewSheet(context),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF1F7A4C),
-                    side: const BorderSide(color: Color(0xFF1F7A4C)),
-                    backgroundColor: Colors.white,
+                    foregroundColor: accentGreen,
+                    side: BorderSide(color: accentGreen),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
                   ),
-                  icon: const Icon(Icons.rate_review_outlined),
-                  label: const Text(
-                    'Kirim Ulasan Resep',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
+                  icon: const Icon(Icons.rate_review_outlined, size: 18),
+                  label: const Text('Tulis / Kirim Ulasan'),
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _metaChip({required IconData icon, required String label}) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: const Color(0xFFE1F0E5),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 15, color: const Color(0xFF237A4B)),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: const TextStyle(
-              color: Color(0xFF237A4B),
-              fontWeight: FontWeight.w600,
-              fontSize: 12,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _sectionCard({
-    required String title,
-    required IconData icon,
-    required Widget child,
-    Widget? trailing,
-  }) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, color: const Color(0xFF1F7A4C), size: 20),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF1F2923),
-                  ),
-                ),
-              ),
-              if (trailing != null) trailing,
-            ],
-          ),
-          const SizedBox(height: 10),
-          child,
-        ],
-      ),
-    );
-  }
-
-  Widget _fallbackBanner() {
-    return Container(
-      height: 220,
-      width: double.infinity,
-      color: const Color(0xFFE1ECE4),
-      alignment: Alignment.center,
-      child: const Icon(
-        Icons.restaurant,
-        color: Color(0xFF237A4B),
-        size: 52,
       ),
     );
   }

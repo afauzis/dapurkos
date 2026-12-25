@@ -8,7 +8,6 @@ import '../state/recipe_provider.dart';
 import 'detail_recipe_page.dart';
 import 'favorites_page.dart';
 import 'recommended_recipes_page.dart';
-import 'search_filter_page.dart';
 import 'settings_page.dart';
 
 class BahanItem {
@@ -171,11 +170,18 @@ class _HomeExplorePageState extends State<HomeExplorePage> {
     );
   }
 
-  void _bukaFilterBahan({String? initialIngredient}) {
+ void _bukaFilterBahan({String? initialIngredient}) {
+    final ingredient = (initialIngredient == null || initialIngredient.trim().isEmpty)
+        ? 'Chicken'
+        : initialIngredient.trim();
+
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => SearchFilterPage(initialIngredient: initialIngredient),
+        builder: (_) => RecommendedRecipesPage(
+          ingredient: ingredient,
+          title: 'Resep $ingredient',
+        ),
       ),
     );
   }

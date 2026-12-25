@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../models/recipe_model.dart';
 import '../state/recipe_provider.dart';
+import '../theme/app_theme.dart';
 import 'detail_recipe_page.dart';
 
 class SearchPage extends StatefulWidget {
@@ -64,10 +65,17 @@ class _SearchPageState extends State<SearchPage> {
     super.dispose();
   }
 
-  Widget _buildKartuResep(RecipeModel resep) {
+  Widget _buildKartuResep(
+    RecipeModel resep, {
+    required bool isDark,
+    required Color surfaceBg,
+    required Color onSurface,
+    required Color mutedText,
+    required Color accentGreen,
+  }) {
     return Card(
       margin: const EdgeInsets.only(bottom: 14),
-      color: Colors.white,
+      color: surfaceBg,
       elevation: 1,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
@@ -86,11 +94,13 @@ class _SearchPageState extends State<SearchPage> {
                 return Container(
                   width: 115,
                   height: 115,
-                  color: const Color(0xFFE1ECE4),
-                  child: const Icon(
+                  color: isDark
+                      ? const Color(0xFF234A37)
+                      : const Color(0xFFE1ECE4),
+                  child: Icon(
                     Icons.restaurant,
                     size: 35,
-                    color: Color(0xFF237A4B),
+                    color: isDark ? const Color(0xFF8BE0B8) : accentGreen,
                   ),
                 );
               },
@@ -105,10 +115,10 @@ class _SearchPageState extends State<SearchPage> {
                       resep.name,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF1F2923),
+                        color: onSurface,
                       ),
                     ),
                     const SizedBox(height: 7),
@@ -116,25 +126,25 @@ class _SearchPageState extends State<SearchPage> {
                       resep.category.isEmpty
                           ? 'Kategori tidak tersedia'
                           : resep.category,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: Color(0xFF237A4B),
+                        color: accentGreen,
                       ),
                     ),
                     const SizedBox(height: 9),
-                    const Row(
+                    Row(
                       children: [
                         Icon(
                           Icons.menu_book_rounded,
                           size: 15,
-                          color: Color(0xFF237A4B),
+                          color: accentGreen,
                         ),
-                        SizedBox(width: 5),
+                        const SizedBox(width: 5),
                         Text(
                           'Lihat detail resep',
                           style: TextStyle(
                             fontSize: 11,
-                            color: Color(0xFF237A4B),
+                            color: accentGreen,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -144,12 +154,12 @@ class _SearchPageState extends State<SearchPage> {
                 ),
               ),
             ),
-            const Padding(
-              padding: EdgeInsets.only(right: 12),
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
               child: Icon(
                 Icons.arrow_forward_ios_rounded,
                 size: 15,
-                color: Colors.grey,
+                color: mutedText,
               ),
             ),
           ],
@@ -158,67 +168,74 @@ class _SearchPageState extends State<SearchPage> {
     );
   }
 
-  Widget _buildHasil(RecipeProvider provider) {
+  Widget _buildHasil(
+    RecipeProvider provider, {
+    required bool isDark,
+    required Color surfaceBg,
+    required Color onSurface,
+    required Color mutedText,
+    required Color accentGreen,
+  }) {
     switch (provider.status) {
       case RecipeStatus.initial:
-        return const Center(
+        return Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
                 Icons.search_rounded,
                 size: 55,
-                color: Color(0xFF9BB9A4),
+                color: isDark ? const Color(0xFF5A826C) : const Color(0xFF9BB9A4),
               ),
-              SizedBox(height: 12),
+              const SizedBox(height: 12),
               Text(
                 'Cari makanan yang ingin kamu masak.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.grey),
+                style: TextStyle(color: mutedText),
               ),
             ],
           ),
         );
 
       case RecipeStatus.loading:
-        return const Center(
+        return Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               CircularProgressIndicator(
-                color: Color(0xFF237A4B),
+                color: accentGreen,
               ),
-              SizedBox(height: 14),
+              const SizedBox(height: 14),
               Text(
                 'Sedang mencari resep...',
-                style: TextStyle(color: Colors.grey),
+                style: TextStyle(color: mutedText),
               ),
             ],
           ),
         );
 
       case RecipeStatus.empty:
-        return const Center(
+        return Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
                 Icons.search_off_rounded,
                 size: 55,
-                color: Colors.grey,
+                color: mutedText,
               ),
-              SizedBox(height: 12),
+              const SizedBox(height: 12),
               Text(
                 'Resep tidak ditemukan.',
-                style: TextStyle(color: Colors.grey),
+                style: TextStyle(color: mutedText),
               ),
-              SizedBox(height: 5),
+              const SizedBox(height: 5),
               Text(
                 'Coba gunakan nama makanan lainnya (misal: Chicken, Rice).',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 12,
-                  color: Colors.grey,
+                  color: mutedText,
                 ),
               ),
             ],
@@ -231,17 +248,17 @@ class _SearchPageState extends State<SearchPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+              Icon(
                 Icons.wifi_off_rounded,
                 size: 50,
-                color: Colors.grey,
+                color: mutedText,
               ),
               const SizedBox(height: 12),
               Text(
                 provider.errorMessage ??
                     'Terjadi kesalahan saat mencari resep.',
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.grey),
+                style: TextStyle(color: mutedText),
               ),
               const SizedBox(height: 12),
               ElevatedButton(
@@ -249,7 +266,7 @@ class _SearchPageState extends State<SearchPage> {
                   _searchController.text.isEmpty ? 'Egg' : _searchController.text,
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF237A4B),
+                  backgroundColor: accentGreen,
                   foregroundColor: Colors.white,
                 ),
                 child: const Text('Coba Lagi'),
@@ -260,10 +277,10 @@ class _SearchPageState extends State<SearchPage> {
 
       case RecipeStatus.loaded:
         if (provider.recipes.isEmpty) {
-          return const Center(
+          return Center(
             child: Text(
               'Resep tidak ditemukan.',
-              style: TextStyle(color: Colors.grey),
+              style: TextStyle(color: mutedText),
             ),
           );
         }
@@ -280,14 +297,23 @@ class _SearchPageState extends State<SearchPage> {
               _hasSearched
                   ? '${provider.recipes.length} resep ditemukan'
                   : 'Pilihan menu awal (${items.length})',
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 14,
-                color: Color(0xFF237A4B),
+                color: accentGreen,
               ),
             ),
             const SizedBox(height: 12),
-            ...items.map(_buildKartuResep),
+            ...items.map(
+              (resep) => _buildKartuResep(
+                resep,
+                isDark: isDark,
+                surfaceBg: surfaceBg,
+                onSurface: onSurface,
+                mutedText: mutedText,
+                accentGreen: accentGreen,
+              ),
+            ),
           ],
         );
     }
@@ -295,22 +321,37 @@ class _SearchPageState extends State<SearchPage> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final colorScheme = theme.colorScheme;
+
+    final scaffoldBg = isDark ? AppTheme.darkBg : const Color(0xFFF6F7F2);
+    final surfaceBg = isDark ? AppTheme.darkCard : Colors.white;
+    final onSurface = colorScheme.onSurface;
+    final mutedText =
+        isDark ? const Color(0xFFA7B8AE) : const Color(0xFF6B7770);
+    final accentGreen =
+        isDark ? const Color(0xFF58C99A) : const Color(0xFF237A4B);
+    final borderSideColor =
+        isDark ? const Color(0xFF345A46) : Colors.grey.shade200;
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F7F2),
+      backgroundColor: scaffoldBg,
       appBar: AppBar(
-        backgroundColor: const Color(0xFFF6F7F2),
+        backgroundColor: scaffoldBg,
+        foregroundColor: onSurface,
         elevation: 0,
         leading: IconButton(
           onPressed: () => Navigator.pop(context),
-          icon: const Icon(
+          icon: Icon(
             Icons.arrow_back,
-            color: Color(0xFF1F2923),
+            color: onSurface,
           ),
         ),
-        title: const Text(
+        title: Text(
           'Cari Resep',
           style: TextStyle(
-            color: Color(0xFF1F2923),
+            color: onSurface,
             fontSize: 18,
             fontWeight: FontWeight.bold,
           ),
@@ -323,17 +364,18 @@ class _SearchPageState extends State<SearchPage> {
             child: TextField(
               controller: _searchController,
               textInputAction: TextInputAction.search,
+              style: TextStyle(color: onSurface),
               onChanged: (_) => setState(() {}),
               onSubmitted: _cariResep,
               decoration: InputDecoration(
                 hintText: 'Search recipes (e.g. Fried Rice, Chicken)...',
-                hintStyle: const TextStyle(
+                hintStyle: TextStyle(
                   fontSize: 13,
-                  color: Colors.grey,
+                  color: mutedText,
                 ),
-                prefixIcon: const Icon(
+                prefixIcon: Icon(
                   Icons.search,
-                  color: Color(0xFF237A4B),
+                  color: accentGreen,
                 ),
                 suffixIcon: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -344,9 +386,9 @@ class _SearchPageState extends State<SearchPage> {
                           _searchController.clear();
                           setState(() {});
                         },
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.close_rounded,
-                          color: Colors.grey,
+                          color: mutedText,
                         ),
                       ),
                     IconButton(
@@ -356,13 +398,13 @@ class _SearchPageState extends State<SearchPage> {
                         color: Colors.white,
                       ),
                       style: IconButton.styleFrom(
-                        backgroundColor: const Color(0xFF237A4B),
+                        backgroundColor: accentGreen,
                       ),
                     ),
                   ],
                 ),
                 filled: true,
-                fillColor: Colors.white,
+                fillColor: surfaceBg,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(15),
                   borderSide: BorderSide.none,
@@ -370,13 +412,13 @@ class _SearchPageState extends State<SearchPage> {
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(15),
                   borderSide: BorderSide(
-                    color: Colors.grey.shade200,
+                    color: borderSideColor,
                   ),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(15),
-                  borderSide: const BorderSide(
-                    color: Color(0xFF237A4B),
+                  borderSide: BorderSide(
+                    color: accentGreen,
                   ),
                 ),
               ),
@@ -390,9 +432,25 @@ class _SearchPageState extends State<SearchPage> {
                   child: provider.status == RecipeStatus.loaded
                       ? ListView(
                           padding: const EdgeInsets.only(bottom: 20),
-                          children: [_buildHasil(provider)],
+                          children: [
+                            _buildHasil(
+                              provider,
+                              isDark: isDark,
+                              surfaceBg: surfaceBg,
+                              onSurface: onSurface,
+                              mutedText: mutedText,
+                              accentGreen: accentGreen,
+                            ),
+                          ],
                         )
-                      : _buildHasil(provider),
+                      : _buildHasil(
+                          provider,
+                          isDark: isDark,
+                          surfaceBg: surfaceBg,
+                          onSurface: onSurface,
+                          mutedText: mutedText,
+                          accentGreen: accentGreen,
+                        ),
                 );
               },
             ),

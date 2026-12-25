@@ -24,7 +24,44 @@ class FavoriteProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
 
   bool isFavorite(String idMeal) {
-    return _favorites.any((item) => item.idMeal == idMeal);
+    final target = idMeal.trim();
+    if (target.isEmpty) return false;
+    return _favorites.any((item) => item.idMeal.trim() == target);
+  }
+
+  FavoriteModel? findById(String idMeal) {
+    final target = idMeal.trim();
+    if (target.isEmpty) return null;
+    for (final item in _favorites) {
+      if (item.idMeal.trim() == target) return item;
+    }
+    return null;
+  }
+
+  FavoriteModel _mergeFavorite(FavoriteModel? existing, FavoriteModel incoming) {
+    if (existing == null) return incoming;
+
+    final mergedIngredients = incoming.ingredients.isNotEmpty
+        ? incoming.ingredients
+        : existing.ingredients;
+
+    return incoming.copyWith(
+      nama: incoming.nama.trim().isNotEmpty ? incoming.nama : existing.nama,
+      kategori: incoming.kategori.trim().isNotEmpty
+          ? incoming.kategori
+          : existing.kategori,
+      area: incoming.area.trim().isNotEmpty ? incoming.area : existing.area,
+      instructions: incoming.instructions.trim().isNotEmpty
+          ? incoming.instructions
+          : existing.instructions,
+      ingredients: mergedIngredients,
+      gambar:
+          incoming.gambar.trim().isNotEmpty ? incoming.gambar : existing.gambar,
+      catatanModifikasi: incoming.catatanModifikasi.trim().isNotEmpty
+          ? incoming.catatanModifikasi
+          : existing.catatanModifikasi,
+      isSynced: incoming.isSynced || existing.isSynced,
+    );
   }
 
   /// Muat favorit dari SQLite dulu (offline-first), lalu dengarkan Firestore
@@ -40,11 +77,25 @@ class FavoriteProvider extends ChangeNotifier {
 
     _favoritesSub = _firebase.streamFavorites(uid).listen(
       (cloudItems) async {
-        for (final item in cloudItems) {
-          await _db.insertFavorite(item.copyWith(isSynced: true));
+        try {
+          final currentById = {
+            for (final item in _favorites) item.idMeal.trim(): item,
+          };
+
+          for (final item in cloudItems) {
+            final key = item.idMeal.trim();
+            if (key.isEmpty) continue;
+            final merged = _mergeFavorite(
+              currentById[key],
+              item.copyWith(idMeal: key, isSynced: true),
+            );
+            await _db.insertFavorite(merged);
+          }
+          _favorites = await _db.getFavorites();
+          notifyListeners();
+        } catch (e, st) {
+          debugPrint('Gagal sinkron stream Firestore ke SQLite: $e\n$st');
         }
-        _favorites = await _db.getFavorites();
-        notifyListeners();
       },
       onError: (e) => debugPrint('Firestore stream error: $e'),
     );
@@ -55,6 +106,8 @@ class FavoriteProvider extends ChangeNotifier {
     notifyListeners();
     try {
       _favorites = await _db.getFavorites();
+    } catch (e, st) {
+      debugPrint('Gagal loadLocalFavorites: $e\n$st');
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -62,21 +115,40 @@ class FavoriteProvider extends ChangeNotifier {
   }
 
   Future<void> toggleFavorite(RecipeModel recipe) async {
-    if (isFavorite(recipe.id)) {
-      await removeFavorite(recipe.id);
+    final id = recipe.id.trim();
+    if (id.isEmpty) {
+      throw ArgumentError('recipe.id kosong');
+    }
+    if (isFavorite(id)) {
+      await removeFavorite(id);
     } else {
-      await addFavorite(FavoriteModel.fromRecipe(recipe));
+      final existing = findById(id);
+      await addFavorite(
+        FavoriteModel.fromRecipe(
+          recipe,
+          catatanModifikasi: existing?.catatanModifikasi ?? '',
+        ),
+      );
     }
   }
 
   Future<void> addFavorite(FavoriteModel favorite) async {
-    // 1. Simpan dulu ke SQLite (is_synced = 0)
-    final localItem = favorite.copyWith(isSynced: false);
-    await _db.insertFavorite(localItem);
-    _favorites = await _db.getFavorites();
-    notifyListeners();
+    final id = favorite.idMeal.trim();
+    final existing = findById(id);
+    final localItem = _mergeFavorite(
+      existing,
+      favorite.copyWith(idMeal: id, isSynced: false),
+    );
 
-    // 2. Sinkronkan ke Firestore jika online & sudah login
+    try {
+      await _db.insertFavorite(localItem);
+      _favorites = await _db.getFavorites();
+      notifyListeners();
+    } catch (e, st) {
+      debugPrint('SQLite insertFavorite gagal (${localItem.idMeal}): $e\n$st');
+      rethrow;
+    }
+
     if (_activeUid != null && _activeUid!.isNotEmpty) {
       try {
         await _firebase.upsertFavorite(_activeUid!, localItem);
@@ -90,25 +162,19 @@ class FavoriteProvider extends ChangeNotifier {
   }
 
   Future<void> updateCatatan(String idMeal, String catatan) async {
-    await _db.updateCatatanModifikasi(idMeal, catatan);
+    final id = idMeal.trim();
+    await _db.updateCatatanModifikasi(id, catatan);
     _favorites = await _db.getFavorites();
     notifyListeners();
 
-    final updated = _favorites.firstWhere(
-      (item) => item.idMeal == idMeal,
-      orElse: () => FavoriteModel(
-        idMeal: idMeal,
-        nama: '',
-        kategori: '',
-        gambar: '',
-        catatanModifikasi: catatan,
-      ),
-    );
-
-    if (_activeUid != null && _activeUid!.isNotEmpty && updated.nama.isNotEmpty) {
+    final updated = findById(id);
+    if (_activeUid != null &&
+        _activeUid!.isNotEmpty &&
+        updated != null &&
+        updated.nama.isNotEmpty) {
       try {
         await _firebase.upsertFavorite(_activeUid!, updated);
-        await _db.markFavoriteSynced(idMeal, true);
+        await _db.markFavoriteSynced(id, true);
         _favorites = await _db.getFavorites();
         notifyListeners();
       } catch (e) {
@@ -118,13 +184,19 @@ class FavoriteProvider extends ChangeNotifier {
   }
 
   Future<void> removeFavorite(String idMeal) async {
-    await _db.deleteFavorite(idMeal);
-    _favorites = await _db.getFavorites();
-    notifyListeners();
+    final id = idMeal.trim();
+    try {
+      await _db.deleteFavorite(id);
+      _favorites = await _db.getFavorites();
+      notifyListeners();
+    } catch (e, st) {
+      debugPrint('SQLite deleteFavorite gagal ($id): $e\n$st');
+      rethrow;
+    }
 
     if (_activeUid != null && _activeUid!.isNotEmpty) {
       try {
-        await _firebase.deleteFavorite(_activeUid!, idMeal);
+        await _firebase.deleteFavorite(_activeUid!, id);
       } catch (e) {
         debugPrint('Sync hapus favorit tertunda (offline): $e');
       }

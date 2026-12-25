@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 class AppTheme {
@@ -25,7 +24,6 @@ class AppTheme {
     fontFamily: 'Roboto',
     brightness: Brightness.light,
     scaffoldBackgroundColor: lightBg,
-
     colorScheme: const ColorScheme.light(
       primary: primaryGreen,
       onPrimary: Colors.white,
@@ -33,14 +31,12 @@ class AppTheme {
       surface: lightCard,
       onSurface: textDark,
     ),
-
     appBarTheme: const AppBarTheme(
       backgroundColor: lightBg,
       foregroundColor: textDark,
       elevation: 0,
       centerTitle: false,
     ),
-
     cardTheme: CardThemeData(
       color: lightCard,
       elevation: 0,
@@ -49,7 +45,6 @@ class AppTheme {
         side: const BorderSide(color: borderColor),
       ),
     ),
-
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: Colors.white,
@@ -78,7 +73,6 @@ class AppTheme {
         ),
       ),
     ),
-
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
         backgroundColor: primaryGreen,
@@ -94,7 +88,6 @@ class AppTheme {
         ),
       ),
     ),
-
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: Colors.white,
       indicatorColor: softMint,
@@ -136,20 +129,20 @@ class AppTheme {
     fontFamily: 'Roboto',
     brightness: Brightness.dark,
     scaffoldBackgroundColor: darkBg,
-
     colorScheme: const ColorScheme.dark(
       primary: Color(0xFF58C99A),
+      onPrimary: Color(0xFF092217),
       secondary: Color(0xFF345A46),
+      onSecondary: Color(0xFFE6F4EC),
       surface: darkCard,
+      surfaceContainerLow: darkCard,
       onSurface: Color(0xFFF1F5F1),
     ),
-
     appBarTheme: const AppBarTheme(
       backgroundColor: darkBg,
       foregroundColor: Colors.white,
       elevation: 0,
     ),
-
     cardTheme: CardThemeData(
       color: darkCard,
       elevation: 0,
@@ -157,7 +150,6 @@ class AppTheme {
         borderRadius: BorderRadius.circular(20),
       ),
     ),
-
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: darkCard,
@@ -169,7 +161,6 @@ class AppTheme {
         borderRadius: BorderRadius.circular(22),
       ),
     ),
-
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
         backgroundColor: const Color(0xFF25845F),
@@ -180,11 +171,39 @@ class AppTheme {
         ),
       ),
     ),
-
-    navigationBarTheme: const NavigationBarThemeData(
+    navigationBarTheme: NavigationBarThemeData(
       backgroundColor: darkCard,
-      indicatorColor: Color(0xFF345A46),
+      indicatorColor: const Color(0xFF345A46),
       elevation: 0,
+      height: 78,
+      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+      labelTextStyle: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return const TextStyle(
+            color: Color(0xFF58C99A),
+            fontWeight: FontWeight.bold,
+            fontSize: 13,
+          );
+        }
+
+        return const TextStyle(
+          color: Color(0xFFA7B8AE),
+          fontSize: 13,
+        );
+      }),
+      iconTheme: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return const IconThemeData(
+            color: Color(0xFF58C99A),
+            size: 25,
+          );
+        }
+
+        return const IconThemeData(
+          color: Color(0xFFF1F5F1),
+          size: 25,
+        );
+      }),
     ),
   );
 }

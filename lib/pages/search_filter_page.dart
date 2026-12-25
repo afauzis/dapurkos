@@ -1,765 +1,631 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-import '../models/recipe_model.dart';
-import '../state/recipe_provider.dart';
-import 'detail_recipe_page.dart';
+import '../main.dart';
+import '../services/auth_service.dart';
+import '../state/favorite_provider.dart';
+import '../state/recipe_library_provider.dart';
+import 'modified_notes_page.dart';
+import 'offline_recipes_page.dart';
 
-class SearchFilterPage extends StatefulWidget {
-  final String? initialIngredient;
-
-  const SearchFilterPage({super.key, this.initialIngredient});
+class SettingsPage extends StatefulWidget {
+  const SettingsPage({super.key});
 
   @override
-  State<SearchFilterPage> createState() => _SearchFilterPageState();
+  State<SettingsPage> createState() => _SettingsPageState();
 }
 
-class _SearchFilterPageState extends State<SearchFilterPage> {
-  final TextEditingController _searchController = TextEditingController();
+class _SettingsPageState extends State<SettingsPage> {
+  static const Color _bgMint = Color(0xFFF2F8F4);
+  static const Color _primaryGreen = Color(0xFF0F9D63);
+  static const Color _textDark = Color(0xFF1F2923);
+  static const Color _textMuted = Color(0xFF6B7770);
+  static const Color _softGreen = Color(0xFFE1F2EA);
 
-  String? _selectedIngredient;
+  static const String _keyNotif = 'pref_notif_enabled';
+  static const String _keyOfflineMode = 'pref_offline_mode';
+  static const String _keyLastSync = 'pref_last_sync';
 
-  bool _isSearching = false;
-  bool _hasSearched = false;
-
-  // Bahan hemat yang diprioritaskan untuk anak kos.
-  // Nama bahan disesuaikan dengan TheMealDB.
-  final Map<String, List<String>> _ingredientCategories = {
-    'Protein': [
-      'Egg',
-      'Chicken',
-      'Tofu',
-      'Beans',
-      'Lentils',
-    ],
-    'Carbohydrates': [
-      'Rice',
-      'Potato',
-      'Noodles',
-      'Pasta',
-      'Bread',
-    ],
-    'Vegetables & Seasonings': [
-      'Onion',
-      'Garlic',
-      'Tomato',
-      'Carrot',
-      'Cabbage',
-      'Spinach',
-      'Chilli',
-    ],
-  };
+  bool _isSyncing = false;
+  bool _notifEnabled = true;
+  bool _offlineMode = true;
+  String _lastSyncText = 'Belum disinkronkan';
 
   @override
   void initState() {
     super.initState();
-    _selectedIngredient = widget.initialIngredient;
-
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) return;
-      final provider = context.read<RecipeProvider>();
-      await provider.loadIngredients();
-      if (!mounted) return;
-      if (_selectedIngredient != null) {
-        await _searchRecipes();
-      }
-    });
+    _loadPreferences();
   }
 
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
-
-  // ==========================================
-  // MEMILIH SATU BAHAN
-  // ==========================================
-
-  void _selectIngredient(String ingredient) {
-    if (_selectedIngredient == ingredient) {
-      setState(() {
-        _selectedIngredient = null;
-        _hasSearched = false;
-      });
-
-      context.read<RecipeProvider>().searchByIngredient('');
-      return;
-    }
-
-    if (_selectedIngredient != null) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text(
-              'You can only select one ingredient at a time. '
-              'Deselect your current ingredient first.',
-            ),
-            duration: Duration(seconds: 3),
-          ),
-        );
-
-      return;
-    }
-
+  Future<void> _loadPreferences() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     setState(() {
-      _selectedIngredient = ingredient;
-      _hasSearched = false;
+      _notifEnabled = prefs.getBool(_keyNotif) ?? true;
+      _offlineMode = prefs.getBool(_keyOfflineMode) ?? true;
+      _lastSyncText = prefs.getString(_keyLastSync) ?? 'Belum disinkronkan';
     });
   }
 
-  // ==========================================
-  // MENCARI RESEP
-  // ==========================================
-
-  Future<void> _searchRecipes() async {
-    if (_selectedIngredient == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please select one ingredient first.'),
-        ),
-      );
-      return;
-    }
-
-    FocusScope.of(context).unfocus();
-
-    setState(() {
-      _isSearching = true;
-      _hasSearched = true;
-    });
-
-    try {
-      await context
-          .read<RecipeProvider>()
-          .searchByIngredient(_selectedIngredient!);
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isSearching = false;
-        });
-      }
-    }
+  Future<void> _saveBool(String key, bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(key, value);
   }
 
-  // ==========================================
-  // RESET PILIHAN
-  // ==========================================
-
-  void _resetIngredients() {
-    setState(() {
-      _selectedIngredient = null;
-      _searchController.clear();
-      _hasSearched = false;
-      _isSearching = false;
-    });
-
-    context.read<RecipeProvider>().searchByIngredient('');
+  Future<void> _saveString(String key, String value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(key, value);
   }
 
-  // ==========================================
-  // MEMBUKA DETAIL RESEP
-  // ==========================================
-
-  void _openRecipeDetail(RecipeModel recipe) {
+  void _openModifiedNotesPage() {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => DetailRecipePage(
-          recipeId: recipe.id,
-          initialRecipe: recipe,
-        ),
+        builder: (_) => const ModifiedNotesPage(),
       ),
     );
   }
 
-  // ==========================================
-  // KARTU PILIHAN BAHAN
-  // ==========================================
+  void _openOfflineCachePage() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const OfflineRecipesPage(),
+      ),
+    );
+  }
 
-  Widget _buildIngredientCard(String ingredient) {
-    final selected = _selectedIngredient == ingredient;
+  Future<void> _syncNow() async {
+    setState(() => _isSyncing = true);
+    try {
+      final favProvider = context.read<FavoriteProvider>();
+      final libProvider = context.read<RecipeLibraryProvider>();
+      await libProvider.loadLocalData();
 
-    return InkWell(
-      onTap: () => _selectIngredient(ingredient),
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 10,
-          vertical: 12,
-        ),
-        decoration: BoxDecoration(
-          color: selected ? const Color(0xFFD8EEDD) : Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: selected ? const Color(0xFF237A4B) : Colors.grey.shade300,
-            width: selected ? 1.5 : 1,
+      await Future.delayed(const Duration(milliseconds: 600));
+
+      final now = DateTime.now();
+      final hh = now.hour.toString().padLeft(2, '0');
+      final mm = now.minute.toString().padLeft(2, '0');
+      final syncLabel = 'Sinkronisasi terakhir: Hari ini $hh:$mm';
+      await _saveString(_keyLastSync, syncLabel);
+
+      if (!mounted) return;
+      setState(() => _lastSyncText = syncLabel);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Sinkronisasi selesai (${favProvider.favorites.length} favorit diperiksa)',
           ),
+          backgroundColor: _primaryGreen,
         ),
-        child: Row(
-          children: [
-            Icon(
-              selected ? Icons.check_circle : Icons.circle_outlined,
-              color: selected ? const Color(0xFF237A4B) : Colors.grey,
-              size: 19,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal sinkronisasi: $e'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isSyncing = false);
+    }
+  }
+
+  Future<void> _showEditNameDialog(User? user) async {
+    if (user == null) return;
+    final controller = TextEditingController(text: user.displayName ?? '');
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Ubah Nama Profil'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(
+            labelText: 'Nama Lengkap',
+            border: OutlineInputBorder(),
+          ),
+          autofocus: true,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _primaryGreen,
+              foregroundColor: Colors.white,
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                ingredient,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: selected ? FontWeight.bold : FontWeight.normal,
-                  color: const Color(0xFF1F2923),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+
+    if (saved == true && controller.text.trim().isNotEmpty) {
+      await user.updateDisplayName(controller.text.trim());
+      await user.reload();
+      if (mounted) {
+        setState(() {});
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Nama profil berhasil diperbarui'),
+            backgroundColor: _primaryGreen,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _showOfflineSettingsDialog() async {
+    bool tempOffline = _offlineMode;
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Pengaturan & Offline Mode'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Simpan Offline Otomatis'),
+                subtitle: const Text(
+                  'Resep favorit tetap bisa dibuka tanpa internet (SQLite).',
+                  style: TextStyle(fontSize: 12),
                 ),
+                value: tempOffline,
+                activeThumbColor: _primaryGreen,
+                onChanged: (val) {
+                  setDialogState(() => tempOffline = val);
+                },
               ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Batal'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _primaryGreen,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Simpan'),
             ),
           ],
         ),
       ),
     );
-  }
 
-  // ==========================================
-  // KELOMPOK BAHAN
-  // ==========================================
+    if (saved != true) return;
 
-  Widget _buildIngredientSection(
-    String category,
-    List<String> ingredients,
-    List<String> availableIngredients,
-  ) {
-    final query = _searchController.text.toLowerCase().trim();
-
-    // Hanya menampilkan bahan yang tersedia di TheMealDB.
-    final filteredIngredients = ingredients.where((ingredient) {
-      final existsInApi = availableIngredients.any(
-        (apiIngredient) =>
-            apiIngredient.toLowerCase() == ingredient.toLowerCase(),
-      );
-
-      final matchesSearch = ingredient.toLowerCase().contains(query);
-
-      return existsInApi && matchesSearch;
-    }).toList();
-
-    if (filteredIngredients.isEmpty) {
-      return const SizedBox.shrink();
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          category,
-          style: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.bold,
-            color: Color(0xFF237A4B),
-          ),
+    await _saveBool(_keyOfflineMode, tempOffline);
+    if (!mounted) return;
+    setState(() => _offlineMode = tempOffline);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          tempOffline
+              ? 'Mode offline otomatis diaktifkan'
+              : 'Mode offline otomatis dinonaktifkan',
         ),
-        const SizedBox(height: 10),
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: filteredIngredients.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            childAspectRatio: 2.7,
-            crossAxisSpacing: 10,
-            mainAxisSpacing: 10,
-          ),
-          itemBuilder: (context, index) {
-            return _buildIngredientCard(
-              filteredIngredients[index],
-            );
-          },
-        ),
-        const SizedBox(height: 20),
-      ],
+        backgroundColor: _primaryGreen,
+      ),
     );
   }
 
-  // ==========================================
-  // KARTU RESEP
-  // ==========================================
-
-  Widget _buildRecipeCard(RecipeModel recipe) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      elevation: 1,
-      color: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+  Future<void> _confirmLogout() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Keluar Akun'),
+        content: const Text('Yakin ingin keluar dari akun DapurKos?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text(
+              'Keluar',
+              style: TextStyle(color: Colors.redAccent),
+            ),
+          ),
+        ],
       ),
-      clipBehavior: Clip.antiAlias,
+    );
+
+    if (confirm == true) {
+      await AuthService().signOut();
+    }
+  }
+
+  Widget _buildStatItem(
+    String value,
+    String label,
+    Color titleColor,
+    Color mutedColor, {
+    VoidCallback? onTap,
+  }) {
+    return Expanded(
       child: InkWell(
-        onTap: () => _openRecipeDetail(recipe),
-        child: Row(
-          children: [
-            Image.network(
-              recipe.thumbnail,
-              width: 105,
-              height: 105,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) {
-                return Container(
-                  width: 105,
-                  height: 105,
-                  color: const Color(0xFFE1ECE4),
-                  child: const Icon(
-                    Icons.restaurant,
-                    color: Color(0xFF237A4B),
-                    size: 35,
-                  ),
-                );
-              },
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      recipe.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF1F2923),
-                      ),
-                    ),
-                    const SizedBox(height: 7),
-                    Text(
-                      recipe.category.isEmpty || recipe.category == '-'
-                          ? 'Category unavailable'
-                          : recipe.category,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: Color(0xFF237A4B),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'View Recipe Details →',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Color(0xFF237A4B),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            children: [
+              Text(
+                value,
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: titleColor,
                 ),
               ),
-            ),
-          ],
+              const SizedBox(height: 4),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: mutedColor,
+                  height: 1.25,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
-
-  // ==========================================
-  // HASIL PENCARIAN
-  // ==========================================
-
-  Widget _buildResults(RecipeProvider provider) {
-    if (!_hasSearched) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 25),
-        child: Center(
-          child: Text(
-            'Select one ingredient and tap Find Recipes.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: Colors.grey,
-              fontSize: 12,
-            ),
-          ),
-        ),
-      );
-    }
-
-    if (_isSearching || provider.status == RecipeStatus.loading) {
-      return const Padding(
-        padding: EdgeInsets.all(25),
-        child: Center(
-          child: Column(
-            children: [
-              CircularProgressIndicator(
-                color: Color(0xFF237A4B),
-              ),
-              SizedBox(height: 12),
-              Text(
-                'Finding matching recipes...',
-                style: TextStyle(
-                  color: Colors.grey,
-                  fontSize: 12,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    if (provider.status == RecipeStatus.error ||
-        provider.status == RecipeStatus.timeout) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 25),
-        child: Center(
-          child: Column(
-            children: [
-              const Icon(
-                Icons.wifi_off_rounded,
-                color: Colors.grey,
-                size: 40,
-              ),
-              const SizedBox(height: 10),
-              Text(
-                provider.errorMessage ?? 'Unable to load recipes.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Colors.grey,
-                  fontSize: 12,
-                ),
-              ),
-              const SizedBox(height: 10),
-              TextButton(
-                onPressed: _searchRecipes,
-                child: const Text(
-                  'Try Again',
-                  style: TextStyle(
-                    color: Color(0xFF237A4B),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    if (provider.recipes.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 25),
-        child: Center(
-          child: Column(
-            children: [
-              Icon(
-                Icons.search_off_rounded,
-                color: Colors.grey,
-                size: 42,
-              ),
-              SizedBox(height: 10),
-              Text(
-                'No matching recipes found.',
-                style: TextStyle(
-                  color: Colors.grey,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              SizedBox(height: 5),
-              Text(
-                'Try choosing another ingredient.',
-                style: TextStyle(
-                  color: Colors.grey,
-                  fontSize: 12,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          '${provider.recipes.length} recipes found',
-          style: const TextStyle(
-            color: Color(0xFF237A4B),
-            fontSize: 14,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(height: 12),
-        ...provider.recipes.map(_buildRecipeCard),
-      ],
-    );
-  }
-
-  // ==========================================
-  // BUILD
-  // ==========================================
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF6F7F2),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFFF6F7F2),
-        elevation: 0,
-        leading: IconButton(
-          onPressed: () => Navigator.pop(context),
-          icon: const Icon(
-            Icons.arrow_back,
-            color: Color(0xFF1F2923),
-          ),
-        ),
-        title: const Text(
-          'Filter Recipes by Ingredients',
-          style: TextStyle(
-            color: Color(0xFF1F2923),
-            fontSize: 17,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ),
-      body: Consumer<RecipeProvider>(
-        builder: (context, provider, child) {
-          return Column(
-            children: [
-              Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(
-                    20,
-                    10,
-                    20,
-                    20,
+    final user = FirebaseAuth.instance.currentUser;
+    final favProvider = context.watch<FavoriteProvider>();
+    final favoriteCount = favProvider.favorites.length;
+    final modifiedNotesCount = favProvider.favorites
+        .where((item) => item.catatanModifikasi.trim().isNotEmpty)
+        .length;
+
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bgColor = isDark ? const Color(0xFF121212) : _bgMint;
+    final cardColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
+    final textColor = isDark ? Colors.white : _textDark;
+    final mutedColor = isDark ? Colors.white70 : _textMuted;
+    final borderSide = BorderSide(
+      color: isDark ? Colors.white12 : const Color(0xFFE1ECE4),
+    );
+
+    return Container(
+      color: bgColor,
+      child: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          children: [
+            Text(
+              'Akun Saya',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: textColor,
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Kartu Profil
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: cardColor,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.fromBorderSide(borderSide),
+              ),
+              child: Row(
+                children: [
+                  const CircleAvatar(
+                    radius: 28,
+                    backgroundColor: _primaryGreen,
+                    child: Icon(Icons.person, color: Colors.white, size: 30),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Informasi filter
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(15),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFE1F0E5),
-                          borderRadius: BorderRadius.circular(15),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          user?.displayName?.isNotEmpty == true
+                              ? user!.displayName!
+                              : 'Mahasiswa',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: textColor,
+                          ),
                         ),
-                        child: const Row(
-                          children: [
-                            Icon(
-                              Icons.kitchen_rounded,
-                              color: Color(0xFF237A4B),
-                              size: 30,
-                            ),
-                            SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                'Choose one ingredient you have. '
-                                'We will find recipes that contain '
-                                'that ingredient.',
-                                style: TextStyle(
-                                  color: Color(0xFF237A4B),
-                                  fontSize: 12,
-                                  height: 1.4,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      const SizedBox(height: 20),
-
-                      // Pencarian bahan
-                      TextField(
-                        controller: _searchController,
-                        onChanged: (_) {
-                          setState(() {});
-                        },
-                        decoration: InputDecoration(
-                          hintText: 'Search available ingredients...',
-                          hintStyle: const TextStyle(
+                        const SizedBox(height: 2),
+                        Text(
+                          user?.email ?? 'belum login@dapurkos.id',
+                          style: TextStyle(
                             fontSize: 12,
-                            color: Colors.grey,
-                          ),
-                          prefixIcon: const Icon(
-                            Icons.search,
-                            color: Color(0xFF237A4B),
-                          ),
-                          suffixIcon: _searchController.text.isNotEmpty
-                              ? IconButton(
-                                  onPressed: () {
-                                    _searchController.clear();
-                                    setState(() {});
-                                  },
-                                  icon: const Icon(Icons.close),
-                                )
-                              : null,
-                          filled: true,
-                          fillColor: Colors.white,
-                          contentPadding:
-                              const EdgeInsets.symmetric(vertical: 14),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            borderSide: BorderSide.none,
+                            color: mutedColor,
                           ),
                         ),
-                      ),
-
-                      const SizedBox(height: 20),
-
-                      // Judul bahan
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'Available Ingredients',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF1F2923),
-                            ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Mahasiswa • Akun Terverifikasi',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: _primaryGreen,
                           ),
-                          TextButton(
-                            onPressed: _selectedIngredient == null &&
-                                    _searchController.text.isEmpty
-                                ? null
-                                : _resetIngredients,
-                            child: const Text(
-                              'Reset',
-                              style: TextStyle(
-                                color: Color(0xFF237A4B),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Ubah Nama',
+                    onPressed: () => _showEditNameDialog(user),
+                    icon: Icon(Icons.edit_outlined, size: 20, color: mutedColor),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
 
+            // Kartu Sinkronisasi Firestore
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: cardColor,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.fromBorderSide(borderSide),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.cloud_done_outlined,
+                        color: _primaryGreen,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 8),
                       Text(
-                        _selectedIngredient == null
-                            ? 'Select one ingredient'
-                            : 'Selected: $_selectedIngredient',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey,
-                        ),
-                      ),
-
-                      const SizedBox(height: 18),
-
-                      // Loading bahan
-                      if (provider.isLoadingIngredients)
-                        const Center(
-                          child: Padding(
-                            padding: EdgeInsets.all(25),
-                            child: CircularProgressIndicator(
-                              color: Color(0xFF237A4B),
-                            ),
-                          ),
-                        )
-
-                      // Error bahan
-                      else if (provider.ingredientErrorMessage != null)
-                        Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(20),
-                            child: Column(
-                              children: [
-                                const Icon(
-                                  Icons.wifi_off_rounded,
-                                  color: Colors.grey,
-                                  size: 40,
-                                ),
-                                const SizedBox(height: 10),
-                                Text(
-                                  provider.ingredientErrorMessage!,
-                                  textAlign: TextAlign.center,
-                                ),
-                                TextButton(
-                                  onPressed: () {
-                                    context
-                                        .read<RecipeProvider>()
-                                        .loadIngredients();
-                                  },
-                                  child: const Text('Try Again'),
-                                ),
-                              ],
-                            ),
-                          ),
-                        )
-
-                      // Daftar bahan
-                      else if (provider.ingredients.isEmpty)
-                        const Center(
-                          child: Padding(
-                            padding: EdgeInsets.all(20),
-                            child: Text(
-                              'No ingredients available.',
-                              style: TextStyle(color: Colors.grey),
-                            ),
-                          ),
-                        )
-                      else
-                        ..._ingredientCategories.entries.map(
-                          (entry) => _buildIngredientSection(
-                            entry.key,
-                            entry.value,
-                            provider.ingredients,
-                          ),
-                        ),
-
-                      const Divider(height: 25),
-
-                      const Text(
-                        'Recipe Results',
+                        'Sinkronisasi Firestore ',
                         style: TextStyle(
-                          fontSize: 16,
+                          fontSize: 14,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF1F2923),
+                          color: textColor,
                         ),
                       ),
-
-                      const SizedBox(height: 12),
-
-                      _buildResults(provider),
+                      const Text(
+                        'Aktif',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: _primaryGreen,
+                        ),
+                      ),
                     ],
                   ),
-                ),
-              ),
-
-              // Tombol bawah
-              Container(
-                padding: const EdgeInsets.all(16),
-                color: const Color(0xFFF6F7F2),
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: ElevatedButton(
-                    onPressed: _isSearching || provider.isLoadingIngredients
-                        ? null
-                        : _searchRecipes,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF1F7A4C),
-                      foregroundColor: Colors.white,
-                      disabledBackgroundColor: const Color(0xFF9BB9A4),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(13),
-                      ),
-                    ),
-                    child: Text(
-                      _isSearching ? 'Searching...' : 'Find Recipes',
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
+                  const SizedBox(height: 4),
+                  Text(
+                    _lastSyncText,
+                    style: TextStyle(fontSize: 12, color: mutedColor),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: Material(
+                      color: _isSyncing
+                          ? _primaryGreen.withValues(alpha: 0.7)
+                          : _primaryGreen,
+                      borderRadius: BorderRadius.circular(12),
+                      child: InkWell(
+                        onTap: _isSyncing ? null : _syncNow,
+                        borderRadius: BorderRadius.circular(12),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: Center(
+                            child: _isSyncing
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Text(
+                                    'Sinkronkan Sekarang',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                          ),
+                        ),
                       ),
                     ),
                   ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            // 3 Statistik
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 10),
+              decoration: BoxDecoration(
+                color: cardColor,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.fromBorderSide(borderSide),
+              ),
+              child: Row(
+                children: [
+                  _buildStatItem(
+                    '$favoriteCount',
+                    'Resep Favorit',
+                    textColor,
+                    mutedColor,
+                  ),
+                  Container(
+                    height: 36,
+                    width: 1,
+                    color: borderSide.color,
+                  ),
+                  _buildStatItem(
+                    '$modifiedNotesCount',
+                    'Catatan\nModifikasi',
+                    textColor,
+                    mutedColor,
+                    onTap: _openModifiedNotesPage,
+                  ),
+                  Container(
+                    height: 36,
+                    width: 1,
+                    color: borderSide.color,
+                  ),
+                  _buildStatItem(
+                    '$favoriteCount',
+                    'Resep Tersimpan\nOffline (SQLite)',
+                    textColor,
+                    mutedColor,
+                    onTap: _openOfflineCachePage,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            // Daftar Menu
+            Container(
+              decoration: BoxDecoration(
+                color: cardColor,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.fromBorderSide(borderSide),
+              ),
+              child: Column(
+                children: [
+                  SwitchListTile(
+                    secondary:
+                        Icon(Icons.dark_mode_outlined, color: textColor),
+                    title: Text(
+                      'Mode Gelap (Dark Mode)',
+                      style: TextStyle(fontSize: 14, color: textColor),
+                    ),
+                    value: isDark,
+                    activeThumbColor: _primaryGreen,
+                    onChanged: (val) {
+                      themeModeNotifier.value =
+                          val ? ThemeMode.dark : ThemeMode.light;
+                    },
+                  ),
+                  Divider(height: 1, color: borderSide.color),
+                  ListTile(
+                    leading: Icon(Icons.edit_note_rounded, color: textColor),
+                    title: Text(
+                      'Resep Catatan Modifikasi',
+                      style: TextStyle(fontSize: 14, color: textColor),
+                    ),
+                    trailing: Icon(Icons.chevron_right, color: mutedColor),
+                    onTap: _openModifiedNotesPage,
+                  ),
+                  Divider(height: 1, color: borderSide.color),
+                  ListTile(
+                    leading:
+                        Icon(Icons.offline_pin_outlined, color: textColor),
+                    title: Text(
+                      'Pengaturan & Offline Mode',
+                      style: TextStyle(fontSize: 14, color: textColor),
+                    ),
+                    trailing: Icon(Icons.chevron_right, color: mutedColor),
+                    onTap: _showOfflineSettingsDialog,
+                  ),
+                  Divider(height: 1, color: borderSide.color),
+                  SwitchListTile(
+                    secondary: Icon(
+                      Icons.notifications_none_rounded,
+                      color: textColor,
+                    ),
+                    title: Text(
+                      'Notifikasi Masak Hemat',
+                      style: TextStyle(fontSize: 14, color: textColor),
+                    ),
+                    value: _notifEnabled,
+                    activeThumbColor: _primaryGreen,
+                    onChanged: (val) async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      await _saveBool(_keyNotif, val);
+                      if (!mounted) return;
+                      setState(() => _notifEnabled = val);
+                      messenger.showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            val
+                                ? 'Notifikasi masak hemat diaktifkan'
+                                : 'Notifikasi masak hemat dimatikan',
+                          ),
+                          backgroundColor: _primaryGreen,
+                        ),
+                      );
+                    },
+                  ),
+                  Divider(height: 1, color: borderSide.color),
+                  ListTile(
+                    leading: const Icon(Icons.logout, color: Colors.redAccent),
+                    title: const Text(
+                      'Keluar Akun',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: Colors.redAccent,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    onTap: _confirmLogout,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Center(
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                decoration: BoxDecoration(
+                  color: _softGreen,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: const Text(
+                  'DapurKos v1.0.0',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: _primaryGreen,
+                  ),
                 ),
               ),
-            ],
-          );
-        },
+            ),
+          ],
+        ),
       ),
     );
   }
