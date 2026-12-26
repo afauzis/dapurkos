@@ -314,7 +314,7 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
     int rating = 5;
     String? feedbackText;
     bool isFeedbackError = false;
-    bool isCheckingInternet = false;
+    bool isSubmitting = false;
 
     await showModalBottomSheet<void>(
       context: context,
@@ -325,12 +325,9 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
       ),
       builder: (sheetContext) {
         return StatefulBuilder(
-          builder: (context, setModalState) {
-            final theme = Theme.of(context);
+          builder: (modalContext, setModalState) {
+            final theme = Theme.of(modalContext);
             final isDark = theme.brightness == Brightness.dark;
-            final provider = context.watch<RecipeProvider>();
-            final isSubmitting =
-                provider.isSubmittingReview || isCheckingInternet;
             final fieldFill = isDark
                 ? AppTheme.darkBg.withValues(alpha: 0.7)
                 : const Color(0xFFF6F7F2);
@@ -338,12 +335,13 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
                 isDark ? const Color(0xFF58C99A) : const Color(0xFF1F7A4C);
 
             void notifyOffline(String msg) {
+              if (!modalContext.mounted) return;
               setModalState(() {
                 isFeedbackError = true;
                 feedbackText = msg;
               });
-              ScaffoldMessenger.of(context)
-                ..hideCurrentSnackBar()
+              ScaffoldMessenger.maybeOf(context)
+                ?..hideCurrentSnackBar()
                 ..showSnackBar(
                   SnackBar(
                     content: Text(msg),
@@ -363,16 +361,16 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
               }
 
               setModalState(() {
-                isCheckingInternet = true;
+                isSubmitting = true;
                 isFeedbackError = false;
                 feedbackText = null;
               });
 
               final online = await _hasInternetConnection();
-              if (!context.mounted) return;
-              setModalState(() => isCheckingInternet = false);
+              if (!modalContext.mounted) return;
 
               if (!online) {
+                setModalState(() => isSubmitting = false);
                 notifyOffline(
                   'Pengiriman gagal. Periksa koneksi internet kamu',
                 );
@@ -380,8 +378,8 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
               }
 
               try {
-                final ok = await context
-                    .read<RecipeProvider>()
+                final provider = context.read<RecipeProvider>();
+                final ok = await provider
                     .submitReview(
                       recipeId: recipe.id.isNotEmpty ? recipe.id : '0',
                       recipeName: recipe.name,
@@ -390,17 +388,18 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
                     )
                     .timeout(const Duration(seconds: 8));
 
-                if (!context.mounted) return;
+                if (!modalContext.mounted) return;
 
                 if (ok) {
                   reviewController.clear();
                   setModalState(() {
+                    isSubmitting = false;
                     isFeedbackError = false;
                     feedbackText = provider.reviewMessage ??
                         'Ulasan berhasil dikirim (simulasi POST).';
                   });
-                  ScaffoldMessenger.of(context)
-                    ..hideCurrentSnackBar()
+                  ScaffoldMessenger.maybeOf(context)
+                    ?..hideCurrentSnackBar()
                     ..showSnackBar(
                       const SnackBar(
                         content: Text('Ulasan berhasil dikirim'),
@@ -413,6 +412,7 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
                       'Pengiriman gagal. Periksa koneksi internet kamu';
                   final isTimeoutMsg = msg.toLowerCase().contains('timeout') ||
                       msg.toLowerCase().contains('waktu');
+                  setModalState(() => isSubmitting = false);
                   notifyOffline(
                     isTimeoutMsg
                         ? 'Pengiriman gagal. Periksa koneksi internet kamu'
@@ -420,24 +420,28 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
                   );
                 }
               } on TimeoutException {
-                if (!context.mounted) return;
+                if (!modalContext.mounted) return;
+                setModalState(() => isSubmitting = false);
                 notifyOffline(
                   'Pengiriman gagal. Periksa koneksi internet kamu',
                 );
               } catch (_) {
-                if (!context.mounted) return;
+                if (!modalContext.mounted) return;
+                setModalState(() => isSubmitting = false);
                 notifyOffline(
                   'Pengiriman gagal. Periksa koneksi internet kamu',
                 );
               }
             }
 
-            return Padding(
+            final bottomInset = MediaQuery.viewInsetsOf(modalContext).bottom;
+
+            return SingleChildScrollView(
               padding: EdgeInsets.only(
                 left: 16,
                 right: 16,
                 top: 16,
-                bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+                bottom: bottomInset + 16,
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -540,7 +544,9 @@ class _DetailRecipePageState extends State<DetailRecipePage> {
       },
     );
 
-    reviewController.dispose();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      reviewController.dispose();
+    });
   }
 
   List<String> _instructionSteps(String raw) {

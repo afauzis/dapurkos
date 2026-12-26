@@ -1,631 +1,412 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
-import '../main.dart';
-import '../services/auth_service.dart';
-import '../state/favorite_provider.dart';
-import '../state/recipe_library_provider.dart';
-import 'modified_notes_page.dart';
-import 'offline_recipes_page.dart';
+import 'recommended_recipes_page.dart';
 
-class SettingsPage extends StatefulWidget {
-  const SettingsPage({super.key});
+class _IngredientOption {
+  final String name;
+  final String group;
+  final String labelId;
 
-  @override
-  State<SettingsPage> createState() => _SettingsPageState();
+  const _IngredientOption({
+    required this.name,
+    required this.group,
+    required this.labelId,
+  });
 }
 
-class _SettingsPageState extends State<SettingsPage> {
-  static const Color _bgMint = Color(0xFFF2F8F4);
-  static const Color _primaryGreen = Color(0xFF0F9D63);
+class SearchFilterPage extends StatefulWidget {
+  final String? initialIngredient;
+
+  const SearchFilterPage({
+    super.key,
+    this.initialIngredient,
+  });
+
+  @override
+  State<SearchFilterPage> createState() => _SearchFilterPageState();
+}
+
+class _SearchFilterPageState extends State<SearchFilterPage> {
+  static const Color _bgCream = Color(0xFFF6F7F2);
+  static const Color _primaryGreen = Color(0xFF237A4B);
+  static const Color _darkGreen = Color(0xFF0F9D63);
+  static const Color _bannerGreen = Color(0xFFE1EFE6);
   static const Color _textDark = Color(0xFF1F2923);
-  static const Color _textMuted = Color(0xFF6B7770);
-  static const Color _softGreen = Color(0xFFE1F2EA);
+  static const Color _mutedText = Color(0xFF6B7770);
 
-  static const String _keyNotif = 'pref_notif_enabled';
-  static const String _keyOfflineMode = 'pref_offline_mode';
-  static const String _keyLastSync = 'pref_last_sync';
+  static const List<_IngredientOption> _allIngredients = [
+    // Protein
+    _IngredientOption(name: 'Egg', group: 'Protein', labelId: 'Telur'),
+    _IngredientOption(name: 'Chicken', group: 'Protein', labelId: 'Ayam'),
+    _IngredientOption(name: 'Tofu', group: 'Protein', labelId: 'Tahu / Tempe'),
+    _IngredientOption(name: 'Lentils', group: 'Protein', labelId: 'Kacang Lentil'),
+    _IngredientOption(name: 'Beef', group: 'Protein', labelId: 'Daging Sapi'),
 
-  bool _isSyncing = false;
-  bool _notifEnabled = true;
-  bool _offlineMode = true;
-  String _lastSyncText = 'Belum disinkronkan';
+    // Carbohydrates
+    _IngredientOption(name: 'Rice', group: 'Carbohydrates', labelId: 'Nasi'),
+    _IngredientOption(
+      name: 'Noodles',
+      group: 'Carbohydrates',
+      labelId: 'Mie Instan',
+    ),
+    _IngredientOption(name: 'Bread', group: 'Carbohydrates', labelId: 'Roti'),
+    _IngredientOption(name: 'Potato', group: 'Carbohydrates', labelId: 'Kentang'),
+
+    // Vegetables & Seasonings
+    _IngredientOption(
+      name: 'Garlic',
+      group: 'Vegetables & Seasonings',
+      labelId: 'Bawang Putih',
+    ),
+    _IngredientOption(
+      name: 'Onion',
+      group: 'Vegetables & Seasonings',
+      labelId: 'Bawang Merah',
+    ),
+    _IngredientOption(
+      name: 'Tomato',
+      group: 'Vegetables & Seasonings',
+      labelId: 'Tomat',
+    ),
+    _IngredientOption(
+      name: 'Spinach',
+      group: 'Vegetables & Seasonings',
+      labelId: 'Bayam',
+    ),
+  ];
+
+  final TextEditingController _searchController = TextEditingController();
+  String? _selectedIngredient;
+  String _query = '';
 
   @override
   void initState() {
     super.initState();
-    _loadPreferences();
-  }
-
-  Future<void> _loadPreferences() async {
-    final prefs = await SharedPreferences.getInstance();
-    if (!mounted) return;
-    setState(() {
-      _notifEnabled = prefs.getBool(_keyNotif) ?? true;
-      _offlineMode = prefs.getBool(_keyOfflineMode) ?? true;
-      _lastSyncText = prefs.getString(_keyLastSync) ?? 'Belum disinkronkan';
-    });
-  }
-
-  Future<void> _saveBool(String key, bool value) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(key, value);
-  }
-
-  Future<void> _saveString(String key, String value) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(key, value);
-  }
-
-  void _openModifiedNotesPage() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => const ModifiedNotesPage(),
-      ),
-    );
-  }
-
-  void _openOfflineCachePage() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => const OfflineRecipesPage(),
-      ),
-    );
-  }
-
-  Future<void> _syncNow() async {
-    setState(() => _isSyncing = true);
-    try {
-      final favProvider = context.read<FavoriteProvider>();
-      final libProvider = context.read<RecipeLibraryProvider>();
-      await libProvider.loadLocalData();
-
-      await Future.delayed(const Duration(milliseconds: 600));
-
-      final now = DateTime.now();
-      final hh = now.hour.toString().padLeft(2, '0');
-      final mm = now.minute.toString().padLeft(2, '0');
-      final syncLabel = 'Sinkronisasi terakhir: Hari ini $hh:$mm';
-      await _saveString(_keyLastSync, syncLabel);
-
-      if (!mounted) return;
-      setState(() => _lastSyncText = syncLabel);
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Sinkronisasi selesai (${favProvider.favorites.length} favorit diperiksa)',
-          ),
-          backgroundColor: _primaryGreen,
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Gagal sinkronisasi: $e'),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => _isSyncing = false);
-    }
-  }
-
-  Future<void> _showEditNameDialog(User? user) async {
-    if (user == null) return;
-    final controller = TextEditingController(text: user.displayName ?? '');
-
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Ubah Nama Profil'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(
-            labelText: 'Nama Lengkap',
-            border: OutlineInputBorder(),
-          ),
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _primaryGreen,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Simpan'),
-          ),
-        ],
-      ),
-    );
-
-    if (saved == true && controller.text.trim().isNotEmpty) {
-      await user.updateDisplayName(controller.text.trim());
-      await user.reload();
-      if (mounted) {
-        setState(() {});
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Nama profil berhasil diperbarui'),
-            backgroundColor: _primaryGreen,
-          ),
-        );
+    final incoming = widget.initialIngredient?.trim();
+    if (incoming != null && incoming.isNotEmpty) {
+      if (incoming.toLowerCase() == 'tempeh') {
+        _selectedIngredient = 'Tofu';
+      } else {
+        _selectedIngredient = incoming;
       }
     }
   }
 
-  Future<void> _showOfflineSettingsDialog() async {
-    bool tempOffline = _offlineMode;
-
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Pengaturan & Offline Mode'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Simpan Offline Otomatis'),
-                subtitle: const Text(
-                  'Resep favorit tetap bisa dibuka tanpa internet (SQLite).',
-                  style: TextStyle(fontSize: 12),
-                ),
-                value: tempOffline,
-                activeThumbColor: _primaryGreen,
-                onChanged: (val) {
-                  setDialogState(() => tempOffline = val);
-                },
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Batal'),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _primaryGreen,
-                foregroundColor: Colors.white,
-              ),
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Simpan'),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    if (saved != true) return;
-
-    await _saveBool(_keyOfflineMode, tempOffline);
-    if (!mounted) return;
-    setState(() => _offlineMode = tempOffline);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          tempOffline
-              ? 'Mode offline otomatis diaktifkan'
-              : 'Mode offline otomatis dinonaktifkan',
-        ),
-        backgroundColor: _primaryGreen,
-      ),
-    );
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
-  Future<void> _confirmLogout() async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Keluar Akun'),
-        content: const Text('Yakin ingin keluar dari akun DapurKos?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text(
-              'Keluar',
-              style: TextStyle(color: Colors.redAccent),
-            ),
-          ),
-        ],
-      ),
-    );
+  void _resetSelection() {
+    setState(() {
+      _selectedIngredient = null;
+      _query = '';
+      _searchController.clear();
+    });
+  }
 
-    if (confirm == true) {
-      await AuthService().signOut();
+  void _findRecipes() {
+    final chosen = _selectedIngredient;
+    if (chosen == null || chosen.isEmpty) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Pilih satu bahan terlebih dahulu.'),
+          ),
+        );
+      return;
     }
-  }
 
-  Widget _buildStatItem(
-    String value,
-    String label,
-    Color titleColor,
-    Color mutedColor, {
-    VoidCallback? onTap,
-  }) {
-    return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Column(
-            children: [
-              Text(
-                value,
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: titleColor,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: mutedColor,
-                  height: 1.25,
-                ),
-              ),
-            ],
-          ),
+    final match = _allIngredients.where(
+      (item) => item.name.toLowerCase() == chosen.toLowerCase(),
+    );
+    final displayTitle = match.isNotEmpty
+        ? 'Resep ${match.first.labelId} ($chosen)'
+        : 'Resep $chosen';
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => RecommendedRecipesPage(
+          ingredient: chosen,
+          title: displayTitle,
         ),
       ),
     );
+  }
+
+  Map<String, List<_IngredientOption>> _groupedIngredients() {
+    final q = _query.trim().toLowerCase();
+    final filtered = q.isEmpty
+        ? _allIngredients
+        : _allIngredients.where((item) {
+            return item.name.toLowerCase().contains(q) ||
+                item.labelId.toLowerCase().contains(q) ||
+                item.group.toLowerCase().contains(q);
+          }).toList();
+
+    final map = <String, List<_IngredientOption>>{};
+    for (final item in filtered) {
+      map.putIfAbsent(item.group, () => []).add(item);
+    }
+    return map;
   }
 
   @override
   Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
-    final favProvider = context.watch<FavoriteProvider>();
-    final favoriteCount = favProvider.favorites.length;
-    final modifiedNotesCount = favProvider.favorites
-        .where((item) => item.catatanModifikasi.trim().isNotEmpty)
-        .length;
-
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bgColor = isDark ? const Color(0xFF121212) : _bgMint;
+    final bgColor = isDark ? const Color(0xFF121212) : _bgCream;
     final cardColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
     final textColor = isDark ? Colors.white : _textDark;
-    final mutedColor = isDark ? Colors.white70 : _textMuted;
-    final borderSide = BorderSide(
-      color: isDark ? Colors.white12 : const Color(0xFFE1ECE4),
-    );
+    final borderColor = isDark ? Colors.white12 : const Color(0xFFDDE5DF);
+    final accentGreen = isDark ? _darkGreen : _primaryGreen;
+    final hasSelection =
+        _selectedIngredient != null && _selectedIngredient!.isNotEmpty;
 
-    return Container(
-      color: bgColor,
-      child: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          children: [
-            Text(
-              'Akun Saya',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: textColor,
-              ),
-            ),
-            const SizedBox(height: 16),
+    final grouped = _groupedIngredients();
 
-            // Kartu Profil
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: cardColor,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.fromBorderSide(borderSide),
-              ),
-              child: Row(
-                children: [
-                  const CircleAvatar(
-                    radius: 28,
-                    backgroundColor: _primaryGreen,
-                    child: Icon(Icons.person, color: Colors.white, size: 30),
+    return Scaffold(
+      backgroundColor: bgColor,
+      appBar: AppBar(
+        backgroundColor: bgColor,
+        foregroundColor: textColor,
+        elevation: 0,
+        title: const Text(
+          'Filter Recipes by Ingredients',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        ),
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+              children: [
+                // Info banner
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF1B3326) : _bannerGreen,
+                    borderRadius: BorderRadius.circular(14),
                   ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          user?.displayName?.isNotEmpty == true
-                              ? user!.displayName!
-                              : 'Mahasiswa',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: textColor,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          user?.email ?? 'belum login@dapurkos.id',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: mutedColor,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        const Text(
-                          'Mahasiswa • Akun Terverifikasi',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: _primaryGreen,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Ubah Nama',
-                    onPressed: () => _showEditNameDialog(user),
-                    icon: Icon(Icons.edit_outlined, size: 20, color: mutedColor),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-
-            // Kartu Sinkronisasi Firestore
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: cardColor,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.fromBorderSide(borderSide),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+                  child: Row(
                     children: [
-                      const Icon(
-                        Icons.cloud_done_outlined,
-                        color: _primaryGreen,
-                        size: 20,
+                      Icon(
+                        Icons.kitchen_outlined,
+                        color: accentGreen,
+                        size: 24,
                       ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Sinkronisasi Firestore ',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: textColor,
-                        ),
-                      ),
-                      const Text(
-                        'Aktif',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: _primaryGreen,
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'Choose one ingredient you have. We will find recipes that contain that ingredient.',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: isDark ? Colors.white70 : _primaryGreen,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    _lastSyncText,
-                    style: TextStyle(fontSize: 12, color: mutedColor),
-                  ),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    child: Material(
-                      color: _isSyncing
-                          ? _primaryGreen.withValues(alpha: 0.7)
-                          : _primaryGreen,
-                      borderRadius: BorderRadius.circular(12),
-                      child: InkWell(
-                        onTap: _isSyncing ? null : _syncNow,
-                        borderRadius: BorderRadius.circular(12),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          child: Center(
-                            child: _isSyncing
-                                ? const SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : const Text(
-                                    'Sinkronkan Sekarang',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
+                ),
+                const SizedBox(height: 16),
 
-            // 3 Statistik
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 10),
-              decoration: BoxDecoration(
-                color: cardColor,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.fromBorderSide(borderSide),
-              ),
-              child: Row(
-                children: [
-                  _buildStatItem(
-                    '$favoriteCount',
-                    'Resep Favorit',
-                    textColor,
-                    mutedColor,
+                // Search available ingredients
+                TextField(
+                  controller: _searchController,
+                  onChanged: (val) => setState(() => _query = val),
+                  decoration: InputDecoration(
+                    hintText: 'Search available ingredients...',
+                    hintStyle: const TextStyle(color: _mutedText, fontSize: 14),
+                    prefixIcon: const Icon(Icons.search, color: _mutedText),
+                    suffixIcon: _query.isNotEmpty
+                        ? IconButton(
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() => _query = '');
+                            },
+                            icon: const Icon(Icons.close, color: _mutedText),
+                          )
+                        : null,
+                    filled: true,
+                    fillColor: cardColor,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide(color: borderColor),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide(color: accentGreen),
+                    ),
                   ),
-                  Container(
-                    height: 36,
-                    width: 1,
-                    color: borderSide.color,
-                  ),
-                  _buildStatItem(
-                    '$modifiedNotesCount',
-                    'Catatan\nModifikasi',
-                    textColor,
-                    mutedColor,
-                    onTap: _openModifiedNotesPage,
-                  ),
-                  Container(
-                    height: 36,
-                    width: 1,
-                    color: borderSide.color,
-                  ),
-                  _buildStatItem(
-                    '$favoriteCount',
-                    'Resep Tersimpan\nOffline (SQLite)',
-                    textColor,
-                    mutedColor,
-                    onTap: _openOfflineCachePage,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
+                ),
+                const SizedBox(height: 20),
 
-            // Daftar Menu
-            Container(
-              decoration: BoxDecoration(
-                color: cardColor,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.fromBorderSide(borderSide),
-              ),
-              child: Column(
-                children: [
-                  SwitchListTile(
-                    secondary:
-                        Icon(Icons.dark_mode_outlined, color: textColor),
-                    title: Text(
-                      'Mode Gelap (Dark Mode)',
-                      style: TextStyle(fontSize: 14, color: textColor),
-                    ),
-                    value: isDark,
-                    activeThumbColor: _primaryGreen,
-                    onChanged: (val) {
-                      themeModeNotifier.value =
-                          val ? ThemeMode.dark : ThemeMode.light;
-                    },
-                  ),
-                  Divider(height: 1, color: borderSide.color),
-                  ListTile(
-                    leading: Icon(Icons.edit_note_rounded, color: textColor),
-                    title: Text(
-                      'Resep Catatan Modifikasi',
-                      style: TextStyle(fontSize: 14, color: textColor),
-                    ),
-                    trailing: Icon(Icons.chevron_right, color: mutedColor),
-                    onTap: _openModifiedNotesPage,
-                  ),
-                  Divider(height: 1, color: borderSide.color),
-                  ListTile(
-                    leading:
-                        Icon(Icons.offline_pin_outlined, color: textColor),
-                    title: Text(
-                      'Pengaturan & Offline Mode',
-                      style: TextStyle(fontSize: 14, color: textColor),
-                    ),
-                    trailing: Icon(Icons.chevron_right, color: mutedColor),
-                    onTap: _showOfflineSettingsDialog,
-                  ),
-                  Divider(height: 1, color: borderSide.color),
-                  SwitchListTile(
-                    secondary: Icon(
-                      Icons.notifications_none_rounded,
-                      color: textColor,
-                    ),
-                    title: Text(
-                      'Notifikasi Masak Hemat',
-                      style: TextStyle(fontSize: 14, color: textColor),
-                    ),
-                    value: _notifEnabled,
-                    activeThumbColor: _primaryGreen,
-                    onChanged: (val) async {
-                      final messenger = ScaffoldMessenger.of(context);
-                      await _saveBool(_keyNotif, val);
-                      if (!mounted) return;
-                      setState(() => _notifEnabled = val);
-                      messenger.showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            val
-                                ? 'Notifikasi masak hemat diaktifkan'
-                                : 'Notifikasi masak hemat dimatikan',
-                          ),
-                          backgroundColor: _primaryGreen,
-                        ),
-                      );
-                    },
-                  ),
-                  Divider(height: 1, color: borderSide.color),
-                  ListTile(
-                    leading: const Icon(Icons.logout, color: Colors.redAccent),
-                    title: const Text(
-                      'Keluar Akun',
+                // Header Available Ingredients + Reset
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Available Ingredients',
                       style: TextStyle(
-                        fontSize: 14,
-                        color: Colors.redAccent,
-                        fontWeight: FontWeight.w500,
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                        color: textColor,
                       ),
                     ),
-                    onTap: _confirmLogout,
+                    TextButton(
+                      onPressed: _resetSelection,
+                      child: Text(
+                        'Reset',
+                        style: TextStyle(
+                          color: accentGreen,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const Text(
+                  'Select one ingredient',
+                  style: TextStyle(fontSize: 12, color: _mutedText),
+                ),
+                const SizedBox(height: 14),
+
+                if (grouped.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 32),
+                    child: Center(
+                      child: Text(
+                        'Bahan "$_query" tidak ditemukan.',
+                        style: const TextStyle(color: _mutedText),
+                      ),
+                    ),
+                  )
+                else
+                  ...grouped.entries.map((entry) {
+                    final groupName = entry.key;
+                    final items = entry.value;
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          groupName,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            color: accentGreen,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        GridView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: items.length,
+                          gridDelegate:
+                              const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            crossAxisSpacing: 12,
+                            mainAxisSpacing: 12,
+                            childAspectRatio: 2.35,
+                          ),
+                          itemBuilder: (context, index) {
+                            final item = items[index];
+                            final selected = _selectedIngredient?.toLowerCase() ==
+                                item.name.toLowerCase();
+
+                            return InkWell(
+                              onTap: () => setState(
+                                () => _selectedIngredient = item.name,
+                              ),
+                              borderRadius: BorderRadius.circular(14),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: selected
+                                      ? (isDark
+                                          ? const Color(0xFF1B3326)
+                                          : _bannerGreen)
+                                      : cardColor,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                    color: selected ? accentGreen : borderColor,
+                                    width: selected ? 1.5 : 1,
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      selected
+                                          ? Icons.radio_button_checked
+                                          : Icons.radio_button_unchecked,
+                                      size: 20,
+                                      color: selected ? accentGreen : _mutedText,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        item.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: selected
+                                              ? FontWeight.bold
+                                              : FontWeight.w500,
+                                          color: textColor,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 20),
+                      ],
+                    );
+                  }),
+              ],
+            ),
+          ),
+
+          // Tombol bawah Find Recipes
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+              child: SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: _findRecipes,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: hasSelection
+                        ? accentGreen
+                        : accentGreen.withValues(alpha: 0.55),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 15),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                   ),
-                ],
+                  child: const Text(
+                    'Find Recipes',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                  ),
+                ),
               ),
             ),
-            const SizedBox(height: 12),
-            Center(
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                decoration: BoxDecoration(
-                  color: _softGreen,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: const Text(
-                  'DapurKos v1.0.0',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: _primaryGreen,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/favorite_model.dart';
+import '../models/recipe_model.dart';
 import '../state/favorite_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/recipe_card.dart';
+import 'detail_recipe_page.dart';
 
 class FavoritesPage extends StatelessWidget {
   const FavoritesPage({super.key});
@@ -73,7 +75,24 @@ class FavoritesPage extends StatelessWidget {
                     subtitle: fav.kategori,
                     imageUrl: fav.gambar,
                     rating: fav.isSynced ? 'Tersinkron' : 'Lokal',
-                    onTap: () => _showNoteSheet(context, fav),
+                    onTap: () => _openDetail(context, fav),
+                  ),
+                  Positioned(
+                    top: 8,
+                    left: 8,
+                    child: Material(
+                      color: Colors.black.withValues(alpha: 0.55),
+                      shape: const CircleBorder(),
+                      child: IconButton(
+                        icon: const Icon(
+                          Icons.edit_note_rounded,
+                          color: Colors.white,
+                          size: 18,
+                        ),
+                        tooltip: 'Catatan Modifikasi',
+                        onPressed: () => _showNoteSheet(context, fav),
+                      ),
+                    ),
                   ),
                   Positioned(
                     top: 8,
@@ -97,6 +116,26 @@ class FavoritesPage extends StatelessWidget {
             },
           );
         },
+      ),
+    );
+  }
+
+  void _openDetail(BuildContext context, FavoriteModel fav) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => DetailRecipePage(
+          recipeId: fav.idMeal,
+          initialRecipe: RecipeModel(
+            id: fav.idMeal,
+            name: fav.nama,
+            category: fav.kategori,
+            area: '',
+            instructions: '',
+            thumbnail: fav.gambar,
+            ingredients: const [],
+          ),
+        ),
       ),
     );
   }
@@ -164,4 +203,4 @@ class FavoritesPage extends StatelessWidget {
       },
     );
   }
-} 
+}
