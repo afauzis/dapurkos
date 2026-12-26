@@ -534,9 +534,10 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                     value: isDark,
                     activeThumbColor: _primaryGreen,
-                    onChanged: (val) {
+                    onChanged: (val) async {
                       themeModeNotifier.value =
                           val ? ThemeMode.dark : ThemeMode.light;
+                      await _saveBool(kPrefDarkMode, val);
                     },
                   ),
                   Divider(height: 1, color: borderSide.color),

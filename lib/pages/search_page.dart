@@ -7,7 +7,12 @@ import '../theme/app_theme.dart';
 import 'detail_recipe_page.dart';
 
 class SearchPage extends StatefulWidget {
-  const SearchPage({super.key});
+  final String? initialIngredient;
+
+  const SearchPage({
+    super.key,
+    this.initialIngredient,
+  });
 
   @override
   State<SearchPage> createState() => _SearchPageState();
@@ -20,11 +25,21 @@ class _SearchPageState extends State<SearchPage> {
   @override
   void initState() {
     super.initState();
-    // Tampilkan beberapa menu awal saat halaman dibuka
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      context.read<RecipeProvider>().search('Egg');
-    });
+    final ingredient = widget.initialIngredient?.trim();
+    if (ingredient != null && ingredient.isNotEmpty) {
+      _searchController.text = ingredient;
+      _hasSearched = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        context.read<RecipeProvider>().searchByIngredient(ingredient);
+      });
+    } else {
+      // Tampilkan beberapa menu awal saat halaman dibuka tanpa pilihan bahan
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        context.read<RecipeProvider>().search('Egg');
+      });
+    }
   }
 
   Future<void> _cariResep(String query) async {
@@ -262,9 +277,17 @@ class _SearchPageState extends State<SearchPage> {
               ),
               const SizedBox(height: 12),
               ElevatedButton(
-                onPressed: () => _cariResep(
-                  _searchController.text.isEmpty ? 'Egg' : _searchController.text,
-                ),
+                onPressed: () {
+                  final keyword = _searchController.text.trim();
+                  if (widget.initialIngredient != null &&
+                      keyword == widget.initialIngredient!.trim()) {
+                    context
+                        .read<RecipeProvider>()
+                        .searchByIngredient(keyword);
+                  } else {
+                    _cariResep(keyword.isEmpty ? 'Egg' : keyword);
+                  }
+                },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: accentGreen,
                   foregroundColor: Colors.white,

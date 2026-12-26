@@ -172,6 +172,15 @@ class _HomeExplorePageState extends State<HomeExplorePage> {
     );
   }
 
+  void _cariResepDariBahan(String ingredient) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SearchPage(initialIngredient: ingredient),
+      ),
+    );
+  }
+
   void _bukaFilterBahan({String? initialIngredient}) {
     final ingredient =
         (initialIngredient == null || initialIngredient.trim().isEmpty)
@@ -813,9 +822,7 @@ class _HomeExplorePageState extends State<HomeExplorePage> {
                 itemBuilder: (context, index) {
                   final item = _bahanList[index];
                   return GestureDetector(
-                    onTap: () => _bukaFilterBahan(
-                      initialIngredient: item.mealDbIngredient,
-                    ),
+                    onTap: () => _cariResepDariBahan(item.mealDbIngredient),
                     child: Column(
                       children: [
                         Container(

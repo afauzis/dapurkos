@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart' hide FirebaseService;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'services/firebase_service.dart';
 import 'package:provider/provider.dart';
 
@@ -15,10 +16,12 @@ import 'state/recipe_provider.dart';
 import 'state/recipe_library_provider.dart';
 import 'services/api_service.dart';
 
+const String kPrefDarkMode = 'pref_dark_mode';
+
 final ValueNotifier<ThemeMode> themeModeNotifier =
     ValueNotifier<ThemeMode>(ThemeMode.light);
 
-    final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey =
+final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey =
     GlobalKey<ScaffoldMessengerState>();
 
 @pragma('vm:entry-point')
@@ -31,6 +34,11 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Muat preferensi mode gelap sebelum UI dirender
+  final prefs = await SharedPreferences.getInstance();
+  final isDarkMode = prefs.getBool(kPrefDarkMode) ?? false;
+  themeModeNotifier.value = isDarkMode ? ThemeMode.dark : ThemeMode.light;
 
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
