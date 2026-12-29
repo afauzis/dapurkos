@@ -1,17 +1,39 @@
-# dapurkos_app
+# DapurKos (`dapurkos_app`)
 
-A new Flutter project.
+Aplikasi mobile Flutter bertema "Katalog Resep Hemat Anak Kos" yang membantu mahasiswa/penghuni kos menemukan resep berdasarkan anggaran harian dan bahan yang tersedia, menyimpan catatan modifikasi resep secara lokal maupun cloud, serta mengelola favorit dan ulasan.
 
-## Getting Started
+## Fitur Utama
+- Autentikasi & Navigasi: Splash screen, alur login/register dengan Firebase Auth (`AuthGate`), serta navigasi utama aplikasi.
+- Beranda & Eksplorasi: Quick-picks bahan, dashboard preview, dan pencarian resep terintegrasi TheMealDB API (dengan caching dan penanganan rate limit / HTTP 429).
+- Filter Bahan & Detail Resep: Penyaringan resep berdasarkan bahan yang dimiliki serta halaman detail resep lengkap.
+- Catatan Modifikasi Pribadi: Penyimpanan catatan modifikasi secara offline menggunakan SQLite (`sqflite`) dan sinkronisasi cloud ke Cloud Firestore.
+- Favorit, Ulasan & Status Sinkronisasi: Pengelolaan daftar favorit, pengiriman ulasan ke Firebase, serta indikator status sinkronisasi.
+- UI Adaptif & Dark Mode: Antarmuka berwarna dengan dukungan Dark Mode.
 
-This project is a starting point for a Flutter application.
+## Tech Stack & Arsitektur
+- Framework & Bahasa: Flutter & Dart
+- State Management: Provider (`RecipeProvider` dan modul pendukung)
+- Backend & Penyimpanan: Firebase Auth, Cloud Firestore, dan SQLite (`sqflite`)
+- API Eksternal: TheMealDB
+- Pengujian & Alat: `flutter analyze`, `flutter test`, dan build rilis Android (APK & AAB)
 
-A few resources to get you started if this is your first Flutter project:
+## Struktur Proyek (Ringkas)
+```text
+dapurkos_app/
+├── android/            # Konfigurasi Gradle & build Android
+├── assets/             # Font, ikon, dan aset gambar
+├── lib/                # Kode utama (UI, Provider, service API, SQLite/Firestore)
+├── test/               # Unit & widget test
+├── pubspec.yaml        # Dependensi dan konfigurasi aset
+└── README.md
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## Cara Menjalankan
+1. Unduh atau clone repository, lalu masuk ke folder proyek.
+2. Jalankan `flutter pub get` untuk memasang dependensi.
+3. Pastikan konfigurasi Firebase (`google-services.json`) sudah tersedia di `android/app/`.
+4. Jalankan `flutter run` untuk pengujian atau `flutter build apk --release` / `flutter build appbundle --release` untuk build rilis.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Tim Pengembang
+- Rika Aprilianti (241011077)
+- Alfiana Muhsin (241011086)
+- Ahmad Fauzi Salman (241011092)
