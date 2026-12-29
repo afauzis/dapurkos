@@ -26,6 +26,7 @@ dapurkos_app/
 ├── test/               # Unit & widget test
 ├── pubspec.yaml        # Dependensi dan konfigurasi aset
 └── README.md
+```
 
 ## Cara Menjalankan
 1. Unduh atau clone repository, lalu masuk ke folder proyek.
